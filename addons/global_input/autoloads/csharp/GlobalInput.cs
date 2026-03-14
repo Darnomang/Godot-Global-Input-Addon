@@ -493,6 +493,21 @@ public partial class GlobalInput : Node
     #endregion
 
     #region Public Methods
+    public static bool IsActionPressed(string actionName)
+    {
+        var actionEvents = InputMap.ActionGetEvents(actionName);
+        foreach (InputEvent inputEvent in actionEvents)
+        {
+            string[] sharpHookEventNames = GodotEventNamesToSharpHookEventNames(GetEventNames(inputEvent));
+            foreach (string sharpHookEventName in sharpHookEventNames)
+            {
+                
+            }
+        }
+        return false;
+    }
+
+
     public static string GetEventName(Key key)
     {
         return key.ToString();
@@ -520,7 +535,7 @@ public partial class GlobalInput : Node
         string[] eventNames = SplitGodotEventName(inputEventMouseButton.AsText());
         for (int i = 0; i < eventNames.Length; i++)
         {
-            eventNames[i] = GetEventName(GetGodotKeyByName(eventNames[i]));
+            eventNames[i] = GetEventName(GetGodotMouseButtonByName(eventNames[i]));
         }
 
         return eventNames;
@@ -538,7 +553,7 @@ public partial class GlobalInput : Node
     }
     public static string GetEventName(MouseHookEventArgs mouseHookEventArgs)
     {
-        return "Mouse" + mouseHookEventArgs.Data.Button.ToString();
+        return mouseHookEventArgs.Data.Button.ToString();
     }
     public static string GetEventName(HookEventArgs hookEventArgs)
     {
@@ -550,12 +565,14 @@ public partial class GlobalInput : Node
 
     public static void OnGlobalInputEvent(GlobalInputEvent globalInputEvent)
     {
+        bool prevState = false;
+        bool state = false;
+        // update the state map
         foreach (string sharpHookEventName in globalInputEvent.sharpHookEventNames)
         {
-            if (SharpHookEventStateMap.TryGetValue(sharpHookEventName, out bool isPressed))
-            {
-                isPressed = globalInputEvent.IsPressed;
-            }
+            prevState = SharpHookEventStateMap[sharpHookEventName];
+            SharpHookEventStateMap[sharpHookEventName] = globalInputEvent.IsPressed;
+            state = SharpHookEventStateMap[sharpHookEventName];
         }
     }
 
@@ -604,7 +621,7 @@ public partial class GlobalInput : Node
     }
     private static void InitializeSharpHookEventStateMap()
     {
-        string[] keyEvents = Enum.GetNames(typeof(Key));
+        string[] keyEvents = Enum.GetNames(typeof(KeyCode));
         string[] mouseEvents = Enum.GetNames(typeof(SharpHook.Data.MouseButton));
 
         foreach (string keyEvent in keyEvents) SharpHookEventStateMap.Add(keyEvent, false);
@@ -627,7 +644,10 @@ public partial class GlobalInput : Node
     }
     private static Godot.MouseButton GetGodotMouseButtonByName(string keyName)
     {
-        return Enum.Parse<Godot.MouseButton>(keyName);
+        if (keyName == "Mouse Thumb Button 1") keyName = "Xbutton1";
+        if (keyName == "Mouse Thumb Button 2") keyName = "Xbutton2";
+        // TODO: Add mouse wheel
+        return Enum.Parse<Godot.MouseButton>(keyName.Replace("Mouse Button", "").Replace("(Double Click)", "").Replace(" ", ""));
     }
 
     private static KeyCode GetSharpHookKeyCodeByName(string keyName)
