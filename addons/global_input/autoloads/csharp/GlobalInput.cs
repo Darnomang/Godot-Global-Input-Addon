@@ -141,7 +141,7 @@ public partial class GlobalInput : Node
         {"Mouse" + Godot.MouseButton.WheelLeft.ToString(), new string[] {"WheelLeft"}},
         {"Mouse" + Godot.MouseButton.WheelRight.ToString(), new string[] {"WheelRight"}},
     };
-    static readonly Dictionary<string, string> SharpHookEventToGodotEvent = new()
+    static readonly Dictionary<string, string> SharpHookEventToGodotEventMap = new()
     {
         {KeyCode.VcUndefined.ToString(), Key.None.ToString()},
 
@@ -273,6 +273,180 @@ public partial class GlobalInput : Node
         {"WheelRight", "Mouse" + Godot.MouseButton.WheelRight.ToString()},
     };
 
+    struct GlobalInputEvent
+    {
+        public enum EventType
+        {
+            Keyboard,
+            Mouse
+        }
+
+        public string[] godotEventNames;
+        public string[] sharpHookEventNames;
+        public InputEvent inputEvent;
+        public HookEventArgs[] hookEventArgs;
+
+        public bool IsPressed = false;
+        public EventType Type = EventType.Keyboard;
+
+        public GlobalInputEvent(string[] godotEventNames, string[] sharpHookEventNames, InputEvent inputEvent, HookEventArgs[] hookEventArgs, bool isPressed, EventType type)
+        {
+            this.godotEventNames = godotEventNames;
+            this.sharpHookEventNames = sharpHookEventNames;
+            this.inputEvent = inputEvent;
+            this.hookEventArgs = hookEventArgs;
+            this.IsPressed = isPressed;
+            this.Type = type;
+        }
+        public GlobalInputEvent(string eventName, EventType type, bool isPressed)
+        {
+            // check if the event is a SharpHook event
+            if (SharpHookEventToGodotEventMap.TryGetValue(eventName, out string godotEventName))
+            {
+                this.godotEventNames = [godotEventName];
+                this.sharpHookEventNames = GodotEventToSharpHookEventMap[godotEventName]; // get all corresponding SharpHook events
+
+                // create the input event
+                InputEvent newInputEvent = null;
+                if (type == EventType.Keyboard)
+                {
+                    InputEventKey inputEventKey = new InputEventKey();
+                    inputEventKey.Keycode = GetGodotKeyByName(godotEventName);
+                    inputEventKey.PhysicalKeycode = GetGodotKeyByName(godotEventName);
+
+                    inputEventKey.Pressed = isPressed;
+
+                    newInputEvent = inputEventKey;
+                }
+                else if (type == EventType.Mouse)
+                {
+                    InputEventMouseButton inputEventMouseButton = new InputEventMouseButton();
+                    inputEventMouseButton.ButtonIndex = GetGodotMouseButtonByName(godotEventName);
+                    inputEventMouseButton.Pressed = isPressed;
+
+                    newInputEvent = inputEventMouseButton;
+                }
+
+                // since the event is a SharpHook event, we only need to create a single HookEventArgs
+                UioHookEvent rawEvent = new UioHookEvent();
+                if (type == EventType.Keyboard)
+                {
+                    rawEvent.Keyboard.KeyCode = GetSharpHookKeyCodeByName(eventName);
+                }
+                else if (type == EventType.Mouse)
+                {
+                    rawEvent.Mouse.Button = GetSharpHookMouseButtonByName(eventName);
+                }
+                HookEventArgs newHookEventArgs = new(rawEvent);
+
+                this.inputEvent = newInputEvent;
+                this.hookEventArgs = [newHookEventArgs];
+            }
+            else // the event is a Godot event
+            {
+                this.godotEventNames = [eventName];
+                this.sharpHookEventNames = GodotEventToSharpHookEventMap[eventName]; // get all corresponding SharpHook events
+                
+                // create the input event
+                InputEvent newInputEvent = null;
+                if (type == EventType.Keyboard)
+                {
+                    InputEventKey inputEventKey = new();
+                    inputEventKey.Keycode = GetGodotKeyByName(eventName);
+                    inputEventKey.PhysicalKeycode = GetGodotKeyByName(eventName);
+
+                    inputEventKey.Pressed = isPressed;
+
+                    newInputEvent = inputEventKey;
+                }
+                else if (type == EventType.Mouse)
+                {
+                    InputEventMouseButton inputEventMouseButton = new();
+                    inputEventMouseButton.ButtonIndex = GetGodotMouseButtonByName(eventName);
+                    inputEventMouseButton.Pressed = isPressed;
+
+                    newInputEvent = inputEventMouseButton;
+                }
+
+                // since the event is a Godot event, we need to create multiple HookEventArgs
+                List<HookEventArgs> newHookEventArgs = [];
+                foreach (string sharpHookEventName in this.sharpHookEventNames)
+                {
+                    UioHookEvent rawEvent = new UioHookEvent();
+                    if (type == EventType.Keyboard)
+                    {
+                        rawEvent.Keyboard.KeyCode = GetSharpHookKeyCodeByName(sharpHookEventName);
+                    }
+                    else if (type == EventType.Mouse)
+                    {
+                        rawEvent.Mouse.Button = GetSharpHookMouseButtonByName(sharpHookEventName);
+                    }
+                    newHookEventArgs.Add(new HookEventArgs(rawEvent));
+                }
+
+                this.inputEvent = newInputEvent;
+                this.hookEventArgs = [.. newHookEventArgs];
+                }
+            }
+        public GlobalInputEvent(InputEvent inputEvent, EventType type, bool isPressed)
+        {
+            this.godotEventNames = GetEventNames(inputEvent);
+            this.sharpHookEventNames = GodotEventNamesToSharpHookEventNames(this.godotEventNames);
+            this.inputEvent = inputEvent;
+            this.IsPressed = isPressed;
+            this.Type = type;
+            // since the event is a Godot event, we need to create multiple HookEventArgs
+            List<HookEventArgs> newHookEventArgs = [];
+            foreach (string sharpHookEventName in this.sharpHookEventNames)
+            {
+                UioHookEvent rawEvent = new UioHookEvent();
+                if (type == EventType.Keyboard)
+                {
+                    rawEvent.Keyboard.KeyCode = GetSharpHookKeyCodeByName(sharpHookEventName);
+                }
+                else if (type == EventType.Mouse)
+                {
+                    rawEvent.Mouse.Button = GetSharpHookMouseButtonByName(sharpHookEventName);
+                }
+                newHookEventArgs.Add(new HookEventArgs(rawEvent));
+            }
+            this.hookEventArgs = [.. newHookEventArgs];
+        }
+        public GlobalInputEvent(HookEventArgs hookEventArg, EventType type, bool isPressed)
+        {
+            this.godotEventNames = [(type == EventType.Keyboard) ? GetEventName(hookEventArg as KeyboardHookEventArgs) : GetEventName(hookEventArg as MouseHookEventArgs)];
+            this.sharpHookEventNames = GodotEventNamesToSharpHookEventNames(this.godotEventNames);
+            this.IsPressed = isPressed;
+            this.Type = type;
+            // create the input event
+            InputEvent newInputEvent = null;
+            if (type == EventType.Keyboard)
+            {
+                InputEventKey inputEventKey = new();
+                inputEventKey.Keycode = GetGodotKeyByName(this.godotEventNames[0]);
+                inputEventKey.PhysicalKeycode = GetGodotKeyByName(this.godotEventNames[0]);
+
+                inputEventKey.Pressed = isPressed;
+
+                newInputEvent = inputEventKey;
+            }
+
+            this.inputEvent = newInputEvent;
+            this.hookEventArgs = [hookEventArg];
+        }
+
+
+        public override readonly string ToString()
+        {
+            string result = "";
+            result += "Type: " + Type.ToString() + "\n";
+            result += "IsPressed: " + IsPressed.ToString() + "\n";
+            result += "EventNames: " + string.Join(", ", this.godotEventNames) + "\n";
+            result += "SharpHookEventNames: " + string.Join(", ", this.sharpHookEventNames) + "\n";
+            return result;
+        }
+    }
+
 
     #region Godot Methods
     public override void _EnterTree()
@@ -292,20 +466,131 @@ public partial class GlobalInput : Node
         hook = null;
     }
 
-    public override void _Input(InputEvent inputEvent) {}
+    public override void _Input(InputEvent inputEvent)
+    {
+        if (inputEvent is InputEventKey inputEventKey)
+        {
+            GlobalInputEvent globalInputEvent = new(inputEventKey, GlobalInputEvent.EventType.Keyboard, inputEventKey.Pressed);
+            GD.Print(globalInputEvent);
+            
+        }
+        // GC.Collect(); // TODO: is this necessary?
+    }
 
     public override void _Ready() {}
     
     #endregion
 
     #region Public Methods
-    public string GetEventName(Key key)
+    public static string GetEventName(Key key)
     {
         return key.ToString();
+    }
+    public static string GetEventName(Godot.MouseButton mouseButton)
+    {
+        return "Mouse" + mouseButton.ToString();
+    }
+    public static string[] GetEventNames(InputEventKey inputEventKey)
+    {
+        int modiferIndex = 0;
+        string[] eventNames = SplitGodotEventName(inputEventKey.AsText());
+
+        if (inputEventKey.ShiftPressed) eventNames[modiferIndex++] = "Shift";
+        if (inputEventKey.CtrlPressed) eventNames[modiferIndex++] = "Ctrl";
+        if (inputEventKey.AltPressed) eventNames[modiferIndex++] = "Alt";
+        if (inputEventKey.MetaPressed) eventNames[modiferIndex++] = "Meta";
+
+        eventNames[modiferIndex] = GetEventName(inputEventKey.Keycode);
+
+        return eventNames;
+    }
+    public static string[] GetEventNames(InputEventMouseButton inputEventMouseButton)
+    {
+        string[] eventNames = SplitGodotEventName(inputEventMouseButton.AsText());
+        for (int i = 0; i < eventNames.Length; i++)
+        {
+            eventNames[i] = GetEventName(GetGodotKeyByName(eventNames[i]));
+        }
+
+        return eventNames;
+    }
+    public static string[] GetEventNames(InputEvent inputEvent)
+    {
+        if (inputEvent is InputEventKey inputEventKey) return GetEventNames(inputEventKey);
+        else if (inputEvent is InputEventMouseButton inputEventMouseButton) return GetEventNames(inputEventMouseButton);
+        else return null;
+    }
+    
+    public static string GetEventName(KeyboardHookEventArgs keyboardHookEventArgs)
+    {
+        return keyboardHookEventArgs.Data.KeyCode.ToString();
+    }
+    public static string GetEventName(MouseHookEventArgs mouseHookEventArgs)
+    {
+        return "Mouse" + mouseHookEventArgs.Data.Button.ToString();
+    }
+    public static string GetEventName(HookEventArgs hookEventArgs)
+    {
+        if (hookEventArgs is KeyboardHookEventArgs keyboardHookEventArgs) return GetEventName(keyboardHookEventArgs);
+        else if (hookEventArgs is MouseHookEventArgs mouseHookEventArgs) return GetEventName(mouseHookEventArgs);
+
+        return null;
+    }
+
+
+    public static string[] GodotEventNamesToSharpHookEventNames(string[] godotEventNames)
+    {
+        List<string> eventNames = [];
+
+        foreach (string eventName in godotEventNames)
+        {
+            if (GodotEventToSharpHookEventMap.TryGetValue(eventName, out string[] sharpHookEventNames))
+            {
+                eventNames.AddRange(sharpHookEventNames);
+            }
+        }
+
+        return [.. eventNames];
+    }
+    public static string[] SharpHookEventNamesToGodotEventNames(string[] sharpHookEventNames)
+    {
+        List<string> eventNames = [];
+
+        foreach (string eventName in sharpHookEventNames)
+        {
+            if (SharpHookEventToGodotEventMap.TryGetValue(eventName, out string godotEventNames))
+            {
+                eventNames.Add(godotEventNames);
+            }
+        }
+
+        return [.. eventNames];
     }
     #endregion
 
     #region Private Methods
+    private static string[] SplitGodotEventName(string eventName)
+    {
+        return eventName.Split("+");
+    }
+
+    private static Key GetGodotKeyByName(string keyName)
+    {
+        return Enum.Parse<Key>(keyName);
+    }
+    private static Godot.MouseButton GetGodotMouseButtonByName(string keyName)
+    {
+        return Enum.Parse<Godot.MouseButton>(keyName);
+    }
+
+    private static KeyCode GetSharpHookKeyCodeByName(string keyName)
+    {
+        return Enum.Parse<KeyCode>(keyName);
+    }
+    private static SharpHook.Data.MouseButton GetSharpHookMouseButtonByName(string keyName)
+    {
+        return Enum.Parse<SharpHook.Data.MouseButton>(keyName);
+    }
     #endregion
 
     #region Signal Callbacks
