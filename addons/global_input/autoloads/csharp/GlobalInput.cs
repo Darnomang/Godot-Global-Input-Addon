@@ -273,7 +273,7 @@ public partial class GlobalInput : Node
         {"WheelRight", "Mouse" + Godot.MouseButton.WheelRight.ToString()},
     };
 
-    struct GlobalInputEvent
+    public struct GlobalInputEvent
     {
         public enum EventType
         {
@@ -414,7 +414,7 @@ public partial class GlobalInput : Node
         }
         public GlobalInputEvent(HookEventArgs hookEventArg, EventType type, bool isPressed)
         {
-            this.godotEventNames = [(type == EventType.Keyboard) ? GetEventName(hookEventArg as KeyboardHookEventArgs) : GetEventName(hookEventArg as MouseHookEventArgs)];
+            this.godotEventNames = SharpHookEventNamesToGodotEventNames([(type == EventType.Keyboard ? GetEventName(hookEventArg as KeyboardHookEventArgs) : GetEventName(hookEventArg as MouseHookEventArgs))]);
             this.sharpHookEventNames = GodotEventNamesToSharpHookEventNames(this.godotEventNames);
             this.IsPressed = isPressed;
             this.Type = type;
@@ -447,6 +447,7 @@ public partial class GlobalInput : Node
         }
     }
 
+    public static Dictionary<string, bool> SharpHookEventStateMap = [];
 
     #region Godot Methods
     public override void _EnterTree()
@@ -471,13 +472,23 @@ public partial class GlobalInput : Node
         if (inputEvent is InputEventKey inputEventKey)
         {
             GlobalInputEvent globalInputEvent = new(inputEventKey, GlobalInputEvent.EventType.Keyboard, inputEventKey.Pressed);
-            GD.Print(globalInputEvent);
-            
+            OnGlobalInputEvent(globalInputEvent);
+        }
+        else if (inputEvent is InputEventMouseButton inputEventMouseButton)
+        {
+            GlobalInputEvent globalInputEvent = new(inputEventMouseButton, GlobalInputEvent.EventType.Mouse, inputEventMouseButton.Pressed);
+            OnGlobalInputEvent(globalInputEvent);
         }
         // GC.Collect(); // TODO: is this necessary?
     }
 
-    public override void _Ready() {}
+    public override void _Ready()
+    {
+        InitializeSignalCallbacks();
+        InitializeSharpHookEventStateMap();
+
+        hook.RunAsync();
+    }
     
     #endregion
 
@@ -537,6 +548,16 @@ public partial class GlobalInput : Node
         return null;
     }
 
+    public static void OnGlobalInputEvent(GlobalInputEvent globalInputEvent)
+    {
+        foreach (string sharpHookEventName in globalInputEvent.sharpHookEventNames)
+        {
+            if (SharpHookEventStateMap.TryGetValue(sharpHookEventName, out bool isPressed))
+            {
+                isPressed = globalInputEvent.IsPressed;
+            }
+        }
+    }
 
     public static string[] GodotEventNamesToSharpHookEventNames(string[] godotEventNames)
     {
@@ -569,6 +590,32 @@ public partial class GlobalInput : Node
     #endregion
 
     #region Private Methods
+    private static void InitializeSignalCallbacks()
+    {
+        hook.HookEnabled += OnHookEnabled;
+        hook.HookDisabled += OnHookDisabled;
+
+        hook.KeyPressed += OnKeyPressed;
+        hook.KeyReleased += OnKeyReleased;
+
+        hook.MousePressed += OnMousePressed;
+        hook.MouseReleased += OnMouseReleased;
+        hook.MouseWheel += OnMouseWheel;
+    }
+    private static void InitializeSharpHookEventStateMap()
+    {
+        string[] keyEvents = Enum.GetNames(typeof(Key));
+        string[] mouseEvents = Enum.GetNames(typeof(SharpHook.Data.MouseButton));
+
+        foreach (string keyEvent in keyEvents) SharpHookEventStateMap.Add(keyEvent, false);
+        foreach (string mouseEvent in mouseEvents) SharpHookEventStateMap.Add(mouseEvent, false);
+
+        SharpHookEventStateMap.Add("WheelUp", false);
+        SharpHookEventStateMap.Add("WheelDown", false);
+        SharpHookEventStateMap.Add("WheelLeft", false);
+        SharpHookEventStateMap.Add("WheelRight", false);
+    }
+
     private static string[] SplitGodotEventName(string eventName)
     {
         return eventName.Split("+");
@@ -594,5 +641,40 @@ public partial class GlobalInput : Node
     #endregion
 
     #region Signal Callbacks
+    private static void OnHookEnabled(object sender, HookEventArgs e)
+    {
+        
+    }
+
+    private static void OnHookDisabled(object sender, HookEventArgs e)
+    {
+        
+    }
+
+    private static void OnKeyPressed(object sender, KeyboardHookEventArgs e)
+    {
+        GlobalInputEvent globalInputEvent = new(e, GlobalInputEvent.EventType.Keyboard, true);
+        OnGlobalInputEvent(globalInputEvent);
+    }
+    private static void OnKeyReleased(object sender, KeyboardHookEventArgs e)
+    {
+        GlobalInputEvent globalInputEvent = new(e, GlobalInputEvent.EventType.Keyboard, false);
+        OnGlobalInputEvent(globalInputEvent);
+    }
+
+    private static void OnMousePressed(object sender, MouseHookEventArgs e)
+    {
+        GlobalInputEvent globalInputEvent = new(e, GlobalInputEvent.EventType.Mouse, true);
+        OnGlobalInputEvent(globalInputEvent);
+    }
+    private static void OnMouseReleased(object sender, MouseHookEventArgs e)
+    {
+        GlobalInputEvent globalInputEvent = new(e, GlobalInputEvent.EventType.Mouse, false);
+        OnGlobalInputEvent(globalInputEvent);
+    }
+    private static void OnMouseWheel(object sender, MouseWheelHookEventArgs e)
+    {
+        
+    }
     #endregion
 }
