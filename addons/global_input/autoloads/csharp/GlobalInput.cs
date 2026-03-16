@@ -9,6 +9,302 @@ public partial class GlobalInput : Node
     static EventLoopGlobalHook hook;
     public static GlobalInput Instance { get; private set; }
 
+    public struct InputEvent
+    {
+        public enum Type
+        {
+            Key,
+            MouseButton,
+            MouseWheel
+        }
+        
+        public bool Pressed;
+        public Type EventType;
+        public string[] GodotNames;
+        public string[] SharpHookNames;
+        public Godot.InputEvent GodotInputEvent;
+        public HookEventArgs[] SharpHookHookEventArgs;
+
+        public InputEvent(Type eventType, bool pressed, string[] godotNames, string[] sharpHookNames, Godot.InputEvent godotInputEvent, HookEventArgs[] sharpHookHookEventArgs) 
+        {
+            EventType = eventType;
+            Pressed = pressed;
+            GodotNames = godotNames;
+            SharpHookNames = sharpHookNames;
+            GodotInputEvent = godotInputEvent;
+            SharpHookHookEventArgs = sharpHookHookEventArgs;
+        }
+         
+    }
+
+    static readonly Dictionary<string, string[]> GodotEventToSharpHookEventMap = new()
+    {
+        {Key.None.ToString(), new string[] {KeyCode.VcUndefined.ToString()}},
+
+        {Key.Escape.ToString(), new string[] {KeyCode.VcEscape.ToString()}},
+        {Key.F1.ToString(), new string[] {KeyCode.VcF1.ToString()}},
+        {Key.F2.ToString(), new string[] {KeyCode.VcF2.ToString()}},
+        {Key.F3.ToString(), new string[] {KeyCode.VcF3.ToString()}},
+        {Key.F4.ToString(), new string[] {KeyCode.VcF4.ToString()}},
+        {Key.F5.ToString(), new string[] {KeyCode.VcF5.ToString()}},
+        {Key.F6.ToString(), new string[] {KeyCode.VcF6.ToString()}},
+        {Key.F7.ToString(), new string[] {KeyCode.VcF7.ToString()}},
+        {Key.F8.ToString(), new string[] {KeyCode.VcF8.ToString()}},
+        {Key.F9.ToString(), new string[] {KeyCode.VcF9.ToString()}},
+        {Key.F10.ToString(), new string[] {KeyCode.VcF10.ToString()}},
+        {Key.F11.ToString(), new string[] {KeyCode.VcF11.ToString()}},
+        {Key.F12.ToString(), new string[] {KeyCode.VcF12.ToString()}},
+        {Key.F13.ToString(), new string[] {KeyCode.VcF13.ToString()}},
+        {Key.F14.ToString(), new string[] {KeyCode.VcF14.ToString()}},
+        {Key.F15.ToString(), new string[] {KeyCode.VcF15.ToString()}},
+        {Key.F16.ToString(), new string[] {KeyCode.VcF16.ToString()}},
+        {Key.F17.ToString(), new string[] {KeyCode.VcF17.ToString()}},
+        {Key.F18.ToString(), new string[] {KeyCode.VcF18.ToString()}},
+        {Key.F19.ToString(), new string[] {KeyCode.VcF19.ToString()}},
+        {Key.F20.ToString(), new string[] {KeyCode.VcF20.ToString()}},
+        {Key.F21.ToString(), new string[] {KeyCode.VcF21.ToString()}},
+        {Key.F22.ToString(), new string[] {KeyCode.VcF22.ToString()}},
+        {Key.F23.ToString(), new string[] {KeyCode.VcF23.ToString()}},
+        {Key.F24.ToString(), new string[] {KeyCode.VcF24.ToString()}},
+
+        {Key.Quoteleft.ToString(), new string[] {KeyCode.VcBackQuote.ToString()}},
+        {Key.Key0.ToString(), new string[] {KeyCode.Vc0.ToString()}},
+        {Key.Key1.ToString(), new string[] {KeyCode.Vc1.ToString()}},
+        {Key.Key2.ToString(), new string[] {KeyCode.Vc2.ToString()}},
+        {Key.Key3.ToString(), new string[] {KeyCode.Vc3.ToString()}},
+        {Key.Key4.ToString(), new string[] {KeyCode.Vc4.ToString()}},
+        {Key.Key5.ToString(), new string[] {KeyCode.Vc5.ToString()}},
+        {Key.Key6.ToString(), new string[] {KeyCode.Vc6.ToString()}},
+        {Key.Key7.ToString(), new string[] {KeyCode.Vc7.ToString()}},
+        {Key.Key8.ToString(), new string[] {KeyCode.Vc8.ToString()}},
+        {Key.Key9.ToString(), new string[] {KeyCode.Vc9.ToString()}},
+        {Key.Minus.ToString(), new string[] {KeyCode.VcMinus.ToString()}},
+        {Key.Equal.ToString(), new string[] {KeyCode.VcEquals.ToString()}},
+        {Key.Backspace.ToString(), new string[] {KeyCode.VcBackspace.ToString()}},
+
+        {Key.Tab.ToString(), new string[] {KeyCode.VcTab.ToString()}},
+        {Key.Capslock.ToString(), new string[] {KeyCode.VcCapsLock.ToString()}},
+
+        {Key.A.ToString(), new string[] {KeyCode.VcA.ToString()}},
+        {Key.B.ToString(), new string[] {KeyCode.VcB.ToString()}},
+        {Key.C.ToString(), new string[] {KeyCode.VcC.ToString()}},
+        {Key.D.ToString(), new string[] {KeyCode.VcD.ToString()}},
+        {Key.E.ToString(), new string[] {KeyCode.VcE.ToString()}},
+        {Key.F.ToString(), new string[] {KeyCode.VcF.ToString()}},
+        {Key.G.ToString(), new string[] {KeyCode.VcG.ToString()}},
+        {Key.H.ToString(), new string[] {KeyCode.VcH.ToString()}},
+        {Key.I.ToString(), new string[] {KeyCode.VcI.ToString()}},
+        {Key.J.ToString(), new string[] {KeyCode.VcJ.ToString()}},
+        {Key.K.ToString(), new string[] {KeyCode.VcK.ToString()}},
+        {Key.L.ToString(), new string[] {KeyCode.VcL.ToString()}},
+        {Key.M.ToString(), new string[] {KeyCode.VcM.ToString()}},
+        {Key.N.ToString(), new string[] {KeyCode.VcN.ToString()}},
+        {Key.O.ToString(), new string[] {KeyCode.VcO.ToString()}},
+        {Key.P.ToString(), new string[] {KeyCode.VcP.ToString()}},
+        {Key.Q.ToString(), new string[] {KeyCode.VcQ.ToString()}},
+        {Key.R.ToString(), new string[] {KeyCode.VcR.ToString()}},
+        {Key.S.ToString(), new string[] {KeyCode.VcS.ToString()}},
+        {Key.T.ToString(), new string[] {KeyCode.VcT.ToString()}},
+        {Key.U.ToString(), new string[] {KeyCode.VcU.ToString()}},
+        {Key.V.ToString(), new string[] {KeyCode.VcV.ToString()}},
+        {Key.W.ToString(), new string[] {KeyCode.VcW.ToString()}},
+        {Key.X.ToString(), new string[] {KeyCode.VcX.ToString()}},
+        {Key.Y.ToString(), new string[] {KeyCode.VcY.ToString()}},
+        {Key.Z.ToString(), new string[] {KeyCode.VcZ.ToString()}},
+
+        {Key.Bracketleft.ToString(), new string[] {KeyCode.VcOpenBracket.ToString()}},
+        {Key.Bracketright.ToString(), new string[] {KeyCode.VcCloseBracket.ToString()}},
+        {Key.Backslash.ToString(), new string[] {KeyCode.VcBackslash.ToString()}},
+        {Key.Semicolon.ToString(), new string[] {KeyCode.VcSemicolon.ToString()}},
+        {Key.Quotedbl.ToString(), new string[] {KeyCode.VcQuote.ToString()}},
+        {Key.Enter.ToString(), new string[] {KeyCode.VcEnter.ToString()}},
+        {Key.Comma.ToString(), new string[] {KeyCode.VcComma.ToString()}},
+        {Key.Period.ToString(), new string[] {KeyCode.VcPeriod.ToString()}},
+        {Key.Slash.ToString(), new string[] {KeyCode.VcSlash.ToString()}},
+        {Key.Space.ToString(), new string[] {KeyCode.VcSpace.ToString()}},
+
+        {Key.Print.ToString(), new string[] {KeyCode.VcPrintScreen.ToString()}},
+        {Key.Insert.ToString(), new string[] {KeyCode.VcInsert.ToString()}},
+        {Key.Home.ToString(), new string[] {KeyCode.VcHome.ToString()}},
+        {Key.Pageup.ToString(), new string[] {KeyCode.VcPageUp.ToString()}},
+        {Key.Delete.ToString(), new string[] {KeyCode.VcDelete.ToString()}},
+        {Key.End.ToString(), new string[] {KeyCode.VcEnd.ToString()}},
+        {Key.Pagedown.ToString(), new string[] {KeyCode.VcPageDown.ToString()}},
+
+        {Key.Down.ToString(), new string[] {KeyCode.VcDown.ToString()}},
+        {Key.Up.ToString(), new string[] {KeyCode.VcUp.ToString()}},
+        {Key.Right.ToString(), new string[] {KeyCode.VcRight.ToString()}},
+        {Key.Left.ToString(), new string[] {KeyCode.VcLeft.ToString()}},
+
+        {Key.Numlock.ToString(), new string[] {KeyCode.VcNumLock.ToString()}},
+        {Key.Kp0.ToString(), new string[] {KeyCode.VcNumPad0.ToString()}},
+        {Key.Kp1.ToString(), new string[] {KeyCode.VcNumPad1.ToString()}},
+        {Key.Kp2.ToString(), new string[] {KeyCode.VcNumPad2.ToString()}},
+        {Key.Kp3.ToString(), new string[] {KeyCode.VcNumPad3.ToString()}},
+        {Key.Kp4.ToString(), new string[] {KeyCode.VcNumPad4.ToString()}},
+        {Key.Kp5.ToString(), new string[] {KeyCode.VcNumPad5.ToString()}},
+        {Key.Kp6.ToString(), new string[] {KeyCode.VcNumPad6.ToString()}},
+        {Key.Kp7.ToString(), new string[] {KeyCode.VcNumPad7.ToString()}},
+        {Key.Kp8.ToString(), new string[] {KeyCode.VcNumPad8.ToString()}},
+        {Key.Kp9.ToString(), new string[] {KeyCode.VcNumPad9.ToString()}},
+        {Key.KpDivide.ToString(), new string[] {KeyCode.VcNumPadDivide.ToString()}},
+        {Key.KpMultiply.ToString(), new string[] {KeyCode.VcNumPadMultiply.ToString()}},
+        {Key.KpSubtract.ToString(), new string[] {KeyCode.VcNumPadSubtract.ToString()}},
+        {Key.KpAdd.ToString(), new string[] {KeyCode.VcNumPadAdd.ToString()}},
+        {Key.KpPeriod.ToString(), new string[] {KeyCode.VcNumPadDecimal.ToString()}},
+        {Key.KpEnter.ToString(), new string[] {KeyCode.VcNumPadEnter.ToString()}},
+
+        {Key.Shift.ToString(), new string[] {KeyCode.VcLeftShift.ToString(), KeyCode.VcRightShift.ToString()}},
+        {Key.Ctrl.ToString(), new string[] {KeyCode.VcLeftControl.ToString(), KeyCode.VcRightControl.ToString()}},
+        {Key.Alt.ToString(), new string[] {KeyCode.VcLeftAlt.ToString(), KeyCode.VcRightAlt.ToString()}},
+        {Key.Meta.ToString(), new string[] {KeyCode.VcLeftMeta.ToString(), KeyCode.VcRightMeta.ToString()}},
+
+        {"Mouse" + Godot.MouseButton.Left.ToString(), new string[] {SharpHook.Data.MouseButton.Button1.ToString()}},
+        {"Mouse" + Godot.MouseButton.Right.ToString(), new string[] {SharpHook.Data.MouseButton.Button2.ToString()}},
+        {"Mouse" + Godot.MouseButton.Middle.ToString(), new string[] {SharpHook.Data.MouseButton.Button3.ToString()}},
+        {"Mouse" + Godot.MouseButton.Xbutton1.ToString(), new string[] {SharpHook.Data.MouseButton.Button4.ToString()}},
+        {"Mouse" + Godot.MouseButton.Xbutton2.ToString(), new string[] {SharpHook.Data.MouseButton.Button5.ToString()}},
+
+        {"Mouse" + Godot.MouseButton.WheelUp.ToString(), new string[] {"WheelUp"}},
+        {"Mouse" + Godot.MouseButton.WheelDown.ToString(), new string[] {"WheelDown"}},
+        {"Mouse" + Godot.MouseButton.WheelLeft.ToString(), new string[] {"WheelLeft"}},
+        {"Mouse" + Godot.MouseButton.WheelRight.ToString(), new string[] {"WheelRight"}},
+    };
+    static readonly Dictionary<string, string> SharpHookEventToGodotEventMap = new()
+    {
+        {KeyCode.VcUndefined.ToString(), Key.None.ToString()},
+
+        {KeyCode.VcF1.ToString(), Key.F1.ToString()},
+        {KeyCode.VcF2.ToString(), Key.F2.ToString()},
+        {KeyCode.VcF3.ToString(), Key.F3.ToString()},
+        {KeyCode.VcF4.ToString(), Key.F4.ToString()},
+        {KeyCode.VcF5.ToString(), Key.F5.ToString()},
+        {KeyCode.VcF6.ToString(), Key.F6.ToString()},
+        {KeyCode.VcF7.ToString(), Key.F7.ToString()},
+        {KeyCode.VcF8.ToString(), Key.F8.ToString()},
+        {KeyCode.VcF9.ToString(), Key.F9.ToString()},
+        {KeyCode.VcF10.ToString(), Key.F10.ToString()},
+        {KeyCode.VcF11.ToString(), Key.F11.ToString()},
+        {KeyCode.VcF12.ToString(), Key.F12.ToString()},
+        {KeyCode.VcF13.ToString(), Key.F13.ToString()},
+        {KeyCode.VcF14.ToString(), Key.F14.ToString()},
+        {KeyCode.VcF15.ToString(), Key.F15.ToString()},
+        {KeyCode.VcF16.ToString(), Key.F16.ToString()},
+        {KeyCode.VcF17.ToString(), Key.F17.ToString()},
+        {KeyCode.VcF18.ToString(), Key.F18.ToString()},
+        {KeyCode.VcF19.ToString(), Key.F19.ToString()},
+        {KeyCode.VcF20.ToString(), Key.F20.ToString()},
+        {KeyCode.VcF21.ToString(), Key.F21.ToString()},
+        {KeyCode.VcF22.ToString(), Key.F22.ToString()},
+        {KeyCode.VcF23.ToString(), Key.F23.ToString()},
+        {KeyCode.VcF24.ToString(), Key.F24.ToString()},
+
+        {KeyCode.VcBackQuote.ToString(), Key.Quoteleft.ToString()},
+        {KeyCode.Vc0.ToString(), Key.Key0.ToString()},
+        {KeyCode.Vc1.ToString(), Key.Key1.ToString()},
+        {KeyCode.Vc2.ToString(), Key.Key2.ToString()},
+        {KeyCode.Vc3.ToString(), Key.Key3.ToString()},
+        {KeyCode.Vc4.ToString(), Key.Key4.ToString()},
+        {KeyCode.Vc5.ToString(), Key.Key5.ToString()},
+        {KeyCode.Vc6.ToString(), Key.Key6.ToString()},
+        {KeyCode.Vc7.ToString(), Key.Key7.ToString()},
+        {KeyCode.Vc8.ToString(), Key.Key8.ToString()},
+        {KeyCode.Vc9.ToString(), Key.Key9.ToString()},
+        {KeyCode.VcMinus.ToString(), Key.Minus.ToString()},
+        {KeyCode.VcEquals.ToString(), Key.Equal.ToString()},
+        {KeyCode.VcBackspace.ToString(), Key.Backspace.ToString()},
+
+        {KeyCode.VcTab.ToString(), Key.Tab.ToString()},
+        {KeyCode.VcCapsLock.ToString(), Key.Capslock.ToString()},
+
+        {KeyCode.VcA.ToString(), Key.A.ToString()},
+        {KeyCode.VcB.ToString(), Key.B.ToString()},
+        {KeyCode.VcC.ToString(), Key.C.ToString()},
+        {KeyCode.VcD.ToString(), Key.D.ToString()},
+        {KeyCode.VcE.ToString(), Key.E.ToString()},
+        {KeyCode.VcF.ToString(), Key.F.ToString()},
+        {KeyCode.VcG.ToString(), Key.G.ToString()},
+        {KeyCode.VcH.ToString(), Key.H.ToString()},
+        {KeyCode.VcI.ToString(), Key.I.ToString()},
+        {KeyCode.VcJ.ToString(), Key.J.ToString()},
+        {KeyCode.VcK.ToString(), Key.K.ToString()},
+        {KeyCode.VcL.ToString(), Key.L.ToString()},
+        {KeyCode.VcM.ToString(), Key.M.ToString()},
+        {KeyCode.VcN.ToString(), Key.N.ToString()},
+        {KeyCode.VcO.ToString(), Key.O.ToString()},
+        {KeyCode.VcP.ToString(), Key.P.ToString()},
+        {KeyCode.VcQ.ToString(), Key.Q.ToString()},
+        {KeyCode.VcR.ToString(), Key.R.ToString()},
+        {KeyCode.VcS.ToString(), Key.S.ToString()},
+        {KeyCode.VcT.ToString(), Key.T.ToString()},
+        {KeyCode.VcU.ToString(), Key.U.ToString()},
+        {KeyCode.VcV.ToString(), Key.V.ToString()},
+        {KeyCode.VcW.ToString(), Key.W.ToString()},
+        {KeyCode.VcX.ToString(), Key.X.ToString()},
+        {KeyCode.VcY.ToString(), Key.Y.ToString()},
+        {KeyCode.VcZ.ToString(), Key.Z.ToString()},
+
+        {KeyCode.VcOpenBracket.ToString(), Key.Bracketleft.ToString()},
+        {KeyCode.VcCloseBracket.ToString(), Key.Bracketright.ToString()},
+        {KeyCode.VcBackslash.ToString(), Key.Backslash.ToString()},
+        {KeyCode.VcSemicolon.ToString(), Key.Semicolon.ToString()},
+        {KeyCode.VcQuote.ToString(), Key.Quotedbl.ToString()},
+        {KeyCode.VcEnter.ToString(), Key.Enter.ToString()},
+        {KeyCode.VcComma.ToString(), Key.Comma.ToString()},
+        {KeyCode.VcPeriod.ToString(), Key.Period.ToString()},
+        {KeyCode.VcSlash.ToString(), Key.Slash.ToString()},
+        {KeyCode.VcSpace.ToString(), Key.Space.ToString()},
+
+        {KeyCode.VcPrintScreen.ToString(), Key.Print.ToString()},
+        {KeyCode.VcInsert.ToString(), Key.Insert.ToString()},
+        {KeyCode.VcHome.ToString(), Key.Home.ToString()},
+        {KeyCode.VcPageUp.ToString(), Key.Pageup.ToString()},
+        {KeyCode.VcDelete.ToString(), Key.Delete.ToString()},
+        {KeyCode.VcEnd.ToString(), Key.End.ToString()},
+        {KeyCode.VcPageDown.ToString(), Key.Pagedown.ToString()},
+
+        {KeyCode.VcNumLock.ToString(), Key.Numlock.ToString()},
+        {KeyCode.VcNumPad0.ToString(), Key.Kp0.ToString()},
+        {KeyCode.VcNumPad1.ToString(), Key.Kp1.ToString()},
+        {KeyCode.VcNumPad2.ToString(), Key.Kp2.ToString()},
+        {KeyCode.VcNumPad3.ToString(), Key.Kp3.ToString()},
+        {KeyCode.VcNumPad4.ToString(), Key.Kp4.ToString()},
+        {KeyCode.VcNumPad5.ToString(), Key.Kp5.ToString()},
+        {KeyCode.VcNumPad6.ToString(), Key.Kp6.ToString()},
+        {KeyCode.VcNumPad7.ToString(), Key.Kp7.ToString()},
+        {KeyCode.VcNumPad8.ToString(), Key.Kp8.ToString()},
+        {KeyCode.VcNumPad9.ToString(), Key.Kp9.ToString()},
+        {KeyCode.VcNumPadDivide.ToString(), Key.KpDivide.ToString()},
+        {KeyCode.VcNumPadMultiply.ToString(), Key.KpMultiply.ToString()},
+        {KeyCode.VcNumPadSubtract.ToString(), Key.KpSubtract.ToString()},
+        {KeyCode.VcNumPadAdd.ToString(), Key.KpAdd.ToString()},
+        {KeyCode.VcNumPadDecimal.ToString(), Key.KpPeriod.ToString()},
+        {KeyCode.VcNumPadEnter.ToString(), Key.KpEnter.ToString()},
+
+        {KeyCode.VcLeftShift.ToString(), Key.Shift.ToString()},
+        {KeyCode.VcRightShift.ToString(), Key.Shift.ToString()},
+        {KeyCode.VcLeftControl.ToString(), Key.Ctrl.ToString()},
+        {KeyCode.VcRightControl.ToString(), Key.Ctrl.ToString()},
+        {KeyCode.VcLeftAlt.ToString(), Key.Alt.ToString()},
+        {KeyCode.VcRightAlt.ToString(), Key.Alt.ToString()},
+        {KeyCode.VcLeftMeta.ToString(), Key.Meta.ToString()},
+        {KeyCode.VcRightMeta.ToString(), Key.Meta.ToString()},
+
+        {SharpHook.Data.MouseButton.Button1.ToString(), "Mouse" + Godot.MouseButton.Left.ToString()},
+        {SharpHook.Data.MouseButton.Button2.ToString(), "Mouse" + Godot.MouseButton.Right.ToString()},
+        {SharpHook.Data.MouseButton.Button3.ToString(), "Mouse" + Godot.MouseButton.Middle.ToString()},
+        {SharpHook.Data.MouseButton.Button4.ToString(), "Mouse" + Godot.MouseButton.Xbutton1.ToString()},
+        {SharpHook.Data.MouseButton.Button5.ToString(), "Mouse" + Godot.MouseButton.Xbutton2.ToString()},
+
+        {"WheelUp", "Mouse" + Godot.MouseButton.WheelUp.ToString()},
+        {"WheelDown", "Mouse" + Godot.MouseButton.WheelDown.ToString()},
+        {"WheelLeft", "Mouse" + Godot.MouseButton.WheelLeft.ToString()},
+        {"WheelRight", "Mouse" + Godot.MouseButton.WheelRight.ToString()},
+    };
+
+    public static Dictionary<string, bool> SharpHookEventStateMap = [];
+    public static Dictionary<string, Dictionary<string, int>> InputEventStateMap = [];
+
     #region Godot Methods
     public override void _EnterTree()
     {
@@ -22,7 +318,6 @@ public partial class GlobalInput : Node
         hook = new EventLoopGlobalHook();
         Instance = this;
     }
-
     public override void _ExitTree()
     {
         hook.Dispose();
@@ -30,13 +325,21 @@ public partial class GlobalInput : Node
         Instance = null;
     }
 
+    public override void _Ready() {}
+
+    public override void _Input(Godot.InputEvent inputEvent)
+    {
+        GD.Print(inputEvent.AsText());
+    }
+
     #endregion
 
     #region Public Methods
-    public static bool IsActionPressed(string actionName)
-    {
-        return false;
-    }
+
+    public static bool IsActionJustPressed(string actionName) { return false; }
+    public static bool IsActionPressed(string actionName) { return false; }
+    public static bool IsActionJustReleased(string actionName) { return false; }
+
     #endregion
 
     #region Private Methods
