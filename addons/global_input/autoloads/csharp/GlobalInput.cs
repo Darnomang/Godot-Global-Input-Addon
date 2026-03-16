@@ -329,7 +329,7 @@ public partial class GlobalInput : Node
 
     public override void _Input(Godot.InputEvent inputEvent)
     {
-        GD.Print(inputEvent.AsText());
+        GD.Print(GetGodotEventName(inputEvent));
     }
 
     #endregion
@@ -340,10 +340,43 @@ public partial class GlobalInput : Node
     public static bool IsActionPressed(string actionName) { return false; }
     public static bool IsActionJustReleased(string actionName) { return false; }
 
+    public static string GetGodotEventName(Key key)
+    {
+        return key.ToString();
+    }
+    public static string GetGodotEventName(Godot.MouseButton button)
+    {
+        return "Mouse" + button.ToString();
+    }
+    public static string GetGodotEventName(InputEventKey inputEventKey)
+    {
+        string name = "";
+        // add modifier names
+        if (inputEventKey.ShiftPressed) name += "Shift+";
+        if (inputEventKey.CtrlPressed) name += "Ctrl+";
+        if (inputEventKey.AltPressed) name += "Alt+";
+        if (inputEventKey.MetaPressed) name += "Meta+";
+        // add key name
+        if (inputEventKey.Keycode != Key.None) name += GetGodotEventName(inputEventKey.Keycode);
+        else if (inputEventKey.PhysicalKeycode != Key.None) name += GetGodotEventName(inputEventKey.PhysicalKeycode);
+        return name;
+    }
+    public static string GetGodotEventName(InputEventMouseButton inputEventMouseButton)
+    {
+        return GetGodotEventName(inputEventMouseButton.ButtonIndex);
+    }
+    public static string GetGodotEventName(Godot.InputEvent inputEvent)
+    {
+        if (inputEvent is InputEventKey inputEventKey) return GetGodotEventName(inputEventKey);
+        if (inputEvent is InputEventMouseButton inputEventMouseButton) return GetGodotEventName(inputEventMouseButton);
+        return "";
+    }
+    
+
     #endregion
 
     #region Private Methods
-
+    
     #endregion
 
     #region Signal Callbacks
