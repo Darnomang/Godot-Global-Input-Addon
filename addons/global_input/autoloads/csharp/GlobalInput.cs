@@ -335,7 +335,7 @@ public partial class GlobalInput : Node
 
     public override void _Input(Godot.InputEvent inputEvent)
     {
-        GD.Print(GetGodotEventName(inputEvent));
+        GD.Print(GetSharpHookEventName(GetGodotEventName(inputEvent)));
     }
 
     #endregion
@@ -394,10 +394,60 @@ public partial class GlobalInput : Node
 
     public static string[] GetIndividualGodotEventName(Godot.InputEvent inputEvent) 
     { 
-        string[] eventNames = GetGodotEventName(inputEvent).Split('+');
-        return eventNames; 
+        return GetIndividualGodotEventName(GetGodotEventName(inputEvent)); 
     }
-    
+    public static string[] GetIndividualGodotEventName(string godotEventName)
+    {
+        string[] eventNames = godotEventName.Split('+');
+        return eventNames;
+    }
+
+    public static string GetSharpHookEventName(KeyboardHookEventArgs keyboardHookEventArgs)
+    {
+        return keyboardHookEventArgs.Data.KeyCode.ToString();
+    }
+    public static string GetSharpHookEventName(MouseHookEventArgs mouseHookEventArgs)
+    {
+        if (mouseHookEventArgs.Data.Button == SharpHook.Data.MouseButton.NoButton) return "MouseMotion";
+        return mouseHookEventArgs.Data.Button.ToString();
+    }
+    public static string GetSharpHookEventName(MouseWheelHookEventArgs mouseWheelHookEventArgs)
+    {
+        var direction = mouseWheelHookEventArgs.Data.Direction;
+        var rotation = mouseWheelHookEventArgs.Data.Rotation;
+
+        if (direction == SharpHook.Data.MouseWheelScrollDirection.Vertical)
+        {
+            if (rotation == -360) return "MouseWheelUp";
+            if (rotation == 360) return "MouseWheelDown";
+        }
+        if (direction == SharpHook.Data.MouseWheelScrollDirection.Horizontal)
+        {
+            if (rotation == -360) return "MouseWheelLeft";
+            if (rotation == 360) return "MouseWheelRight";
+        }
+        return "Undefined";
+    }
+    public static string GetSharpHookEventName(HookEventArgs hookEventArgs)
+    {
+        if (hookEventArgs is KeyboardHookEventArgs keyboardHookEventArgs) return GetSharpHookEventName(keyboardHookEventArgs);
+        if (hookEventArgs is MouseHookEventArgs mouseHookEventArgs) return GetSharpHookEventName(mouseHookEventArgs);
+        if (hookEventArgs is MouseWheelHookEventArgs mouseWheelHookEventArgs) return GetSharpHookEventName(mouseWheelHookEventArgs);
+        return "Undefined";
+    }
+    public static string[] GetSharpHookEventName(string godotEventName)
+    {
+        List<string> sharpHookEventNames = [];
+        string[] eventNames = GetIndividualGodotEventName(godotEventName);
+
+        for(int i = 0; i < eventNames.Length; i++)
+        {
+            GodotEventToSharpHookEventMap.TryGetValue(eventNames[i], out string[] sharpHookEventName);
+            sharpHookEventNames.AddRange(sharpHookEventName);
+        }
+
+        return [.. sharpHookEventNames];
+    }
     
     #endregion
 
