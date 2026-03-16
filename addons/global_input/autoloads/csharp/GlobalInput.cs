@@ -5,7 +5,7 @@ using SharpHook;
 using SharpHook.Data;
 using System.Linq;
 
-public partial class GlobalInput : Node
+public partial class GlobalInput : Node2D
 {
     static EventLoopGlobalHook hook;
     public static GlobalInput Instance { get; private set; }
@@ -169,12 +169,27 @@ public partial class GlobalInput : Node
                 }
                 else if (eventType == Type.MouseMotion)
                 {
-                    // TODO : implement
-                    throw new NotImplementedException();
+                    // create a godot InputEventMouseMotion from the event name
+                    InputEventMouseMotion inputEventMouseMotion = new()
+                    {
+                        Position = new Vector2(0, 0)
+                    };
+                    GodotInputEvent = inputEventMouseMotion;
+                    // create a sharp hook MouseHookEventArgs from the event name
+                    List<HookEventArgs> mouseMotionHookEventArgs = [];
+                    foreach (var sharpHookName in SharpHookNames)
+                    {
+                        UioHookEvent rawData = new();
+                        rawData.Mouse.X = 0;
+                        rawData.Mouse.Y = 0;
+                        MouseHookEventArgs mouseMotionHookEventArg = new(rawData);
+                        mouseMotionHookEventArgs.Add(mouseMotionHookEventArg);
+                    }
+                    SharpHookHookEventArgs = [.. mouseMotionHookEventArgs];
                 }
             }
         }
-    
+        
         public override readonly string ToString()
         {
             string s = "";
@@ -194,7 +209,7 @@ public partial class GlobalInput : Node
                 
             }
             s += "]\n";
-            s += $"GodotInputEvent: {GodotInputEvent.AsText()}\n";
+            s += $"GodotInputEvent: {GodotInputEvent?.AsText()}\n";
             s += $"SharpHookHookEventArgs: [";
             foreach (var hookEventArgs in SharpHookHookEventArgs)
             {
@@ -471,7 +486,7 @@ public partial class GlobalInput : Node
         {"WheelLeft", "Mouse" + Godot.MouseButton.WheelLeft.ToString()},
         {"WheelRight", "Mouse" + Godot.MouseButton.WheelRight.ToString()},
 
-        {"MouseMotion", "MouseMotion"},
+        {"VcMouseMotion", "MouseMotion"},
     };
 
     public static Dictionary<string, bool> SharpHookEventStateMap = [];
@@ -512,6 +527,10 @@ public partial class GlobalInput : Node
         if (inputEvent is InputEventMouseButton inputEventMouseWheel)
         {
             GD.Print(new InputEvent(InputEvent.Type.MouseWheel, false, GetGodotEventName(inputEventMouseWheel)));
+        }
+        if (inputEvent is InputEventMouseMotion inputEventMouseMotion)
+        {
+            GD.Print(new InputEvent(InputEvent.Type.MouseMotion, false, GetGodotEventName(inputEventMouseMotion)));
         }
     }
 
@@ -585,7 +604,7 @@ public partial class GlobalInput : Node
     }
     public static string GetSharpHookEventName(MouseHookEventArgs mouseHookEventArgs)
     {
-        if (mouseHookEventArgs.Data.Button == SharpHook.Data.MouseButton.NoButton) return "MouseMotion";
+        if (mouseHookEventArgs.Data.Button == SharpHook.Data.MouseButton.NoButton) return "ShMouseMotion";
         return mouseHookEventArgs.Data.Button.ToString();
     }
     public static string GetSharpHookEventName(MouseWheelHookEventArgs mouseWheelHookEventArgs)
