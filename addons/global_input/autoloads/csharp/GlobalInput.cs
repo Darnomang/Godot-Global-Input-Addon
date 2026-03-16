@@ -9,13 +9,16 @@ public partial class GlobalInput : Node
     static EventLoopGlobalHook hook;
     public static GlobalInput Instance { get; private set; }
 
+    [Signal] public delegate void GlobalInputEventEventHandler(Godot.InputEvent inputEvent);
+
     public struct InputEvent
     {
         public enum Type
         {
             Key,
             MouseButton,
-            MouseWheel
+            MouseWheel,
+            MouseMotion
         }
         
         public bool Pressed;
@@ -169,6 +172,7 @@ public partial class GlobalInput : Node
         {"Mouse" + Godot.MouseButton.WheelDown.ToString(), new string[] {"WheelDown"}},
         {"Mouse" + Godot.MouseButton.WheelLeft.ToString(), new string[] {"WheelLeft"}},
         {"Mouse" + Godot.MouseButton.WheelRight.ToString(), new string[] {"WheelRight"}},
+        {"MouseMotion", new string[] {"MouseMotion"}},
     };
     static readonly Dictionary<string, string> SharpHookEventToGodotEventMap = new()
     {
@@ -300,6 +304,8 @@ public partial class GlobalInput : Node
         {"WheelDown", "Mouse" + Godot.MouseButton.WheelDown.ToString()},
         {"WheelLeft", "Mouse" + Godot.MouseButton.WheelLeft.ToString()},
         {"WheelRight", "Mouse" + Godot.MouseButton.WheelRight.ToString()},
+
+        {"MouseMotion", "MouseMotion"},
     };
 
     public static Dictionary<string, bool> SharpHookEventStateMap = [];
@@ -335,6 +341,10 @@ public partial class GlobalInput : Node
     #endregion
 
     #region Public Methods
+    public static void OnGlobalInputEvent(InputEvent inputEvent)
+    {
+        
+    }
 
     public static bool IsActionJustPressed(string actionName) { return false; }
     public static bool IsActionPressed(string actionName) { return false; }
@@ -348,31 +358,47 @@ public partial class GlobalInput : Node
     {
         return "Mouse" + button.ToString();
     }
-    public static string GetGodotEventName(InputEventKey inputEventKey)
+    public static string GetGodotEventName(InputEventKey godotInputEventKey)
     {
         string name = "";
         // add modifier names
-        if (inputEventKey.ShiftPressed) name += "Shift+";
-        if (inputEventKey.CtrlPressed) name += "Ctrl+";
-        if (inputEventKey.AltPressed) name += "Alt+";
-        if (inputEventKey.MetaPressed) name += "Meta+";
+        if (godotInputEventKey.ShiftPressed) name += "Shift+";
+        if (godotInputEventKey.CtrlPressed) name += "Ctrl+";
+        if (godotInputEventKey.AltPressed) name += "Alt+";
+        if (godotInputEventKey.MetaPressed) name += "Meta+";
         // add key name
-        if (inputEventKey.Keycode != Key.None) name += GetGodotEventName(inputEventKey.Keycode);
-        else if (inputEventKey.PhysicalKeycode != Key.None) name += GetGodotEventName(inputEventKey.PhysicalKeycode);
+        if (godotInputEventKey.Keycode != Key.None) name += GetGodotEventName(godotInputEventKey.Keycode);
+        else if (godotInputEventKey.PhysicalKeycode != Key.None) name += GetGodotEventName(godotInputEventKey.PhysicalKeycode);
         return name;
     }
-    public static string GetGodotEventName(InputEventMouseButton inputEventMouseButton)
+    public static string GetGodotEventName(InputEventMouseButton godotInputEventMouseButton)
     {
-        return GetGodotEventName(inputEventMouseButton.ButtonIndex);
+        return GetGodotEventName(godotInputEventMouseButton.ButtonIndex);
     }
-    public static string GetGodotEventName(Godot.InputEvent inputEvent)
+    public static string GetGodotEventName(InputEventMouseMotion godotInputEventMouseMotion) 
+    { 
+        return "MouseMotion"; 
+    }
+    public static string GetGodotEventName(Godot.InputEvent godotInputEvent)
     {
-        if (inputEvent is InputEventKey inputEventKey) return GetGodotEventName(inputEventKey);
-        if (inputEvent is InputEventMouseButton inputEventMouseButton) return GetGodotEventName(inputEventMouseButton);
-        return "";
+        if (godotInputEvent is InputEventKey godotInputEventKey) return GetGodotEventName(godotInputEventKey);
+        if (godotInputEvent is InputEventMouseButton godotInputEventMouseButton) return GetGodotEventName(godotInputEventMouseButton);
+        if (godotInputEvent is InputEventMouseMotion godotInputEventMouseMotion) return GetGodotEventName(godotInputEventMouseMotion);
+        return "None";
+    }
+    public static string GetGodotEventName(string sharpHookEventName)
+    {
+        if (SharpHookEventToGodotEventMap.ContainsKey(sharpHookEventName)) return SharpHookEventToGodotEventMap[sharpHookEventName];
+        return "None";
+    }
+
+    public static string[] GetIndividualGodotEventName(Godot.InputEvent inputEvent) 
+    { 
+        string[] eventNames = GetGodotEventName(inputEvent).Split('+');
+        return eventNames; 
     }
     
-
+    
     #endregion
 
     #region Private Methods
