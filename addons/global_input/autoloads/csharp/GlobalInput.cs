@@ -504,9 +504,16 @@ public partial class GlobalInput : Node2D
     public static Dictionary<string, Dictionary<string, int>> InputEventStateMap = [];
     public static Dictionary<string, Variant> MouseDict = new()
     {
-        {"LastUpdated", 0},
-        {"Position", Vector2.Zero},
-        {"Veclocity", Vector2.Zero},
+        {"MinRefFrame", 0.1},
+        {"MaxRefFrame", 3.0},
+
+        {"PrevTick", Time.GetTicksMsec()},
+        {"AccumVelocity", new Vector2(0, 0)},
+        {"AccumTicks", 0},
+
+        {"Position", new Vector2(0, 0)},
+        {"Velocity", new Vector2(0, 0)},
+        {"Relative", new Vector2(0, 0)},
     };
 
     #region Godot Methods
@@ -541,15 +548,18 @@ public partial class GlobalInput : Node2D
         if (godotInputEvent is InputEventKey godotInputEventKey)
         {
             InputEvent inputEvent = new(InputEvent.Type.Key, godotInputEventKey.Pressed, GetGodotEventName(godotInputEventKey));
+            OnGlobalInputEvent(inputEvent);
         }
         if (godotInputEvent is InputEventMouseButton godotInputEventMouseButton)
         {
             InputEvent inputEvent = new(InputEvent.Type.MouseButton, godotInputEventMouseButton.Pressed, GetGodotEventName(godotInputEventMouseButton));
+            OnGlobalInputEvent(inputEvent);
         }
         if (godotInputEvent is InputEventMouseMotion godotInputEventMouseMotion)
         {
-            GD.Print(GetMousePosition());
+            GD.Print($"Velocity: {godotInputEventMouseMotion.Velocity}; Screen Velocity: {godotInputEventMouseMotion.ScreenVelocity}; Relative: {godotInputEventMouseMotion.ScreenRelative};");
             InputEvent inputEvent = new(InputEvent.Type.MouseMotion, false, GetGodotEventName(godotInputEventMouseMotion));
+            OnGlobalInputEvent(inputEvent);
         }
     }
 
@@ -558,6 +568,39 @@ public partial class GlobalInput : Node2D
     #region Public Methods
     public static void OnGlobalInputEvent(InputEvent inputEvent)
     {
+        if (inputEvent.EventType == InputEvent.Type.MouseMotion)
+        {
+            MouseDict["Relative"] = GetMousePosition() - (Vector2)MouseDict["Position"];
+            MouseDict["Position"] = GetMousePosition();
+
+            // update velocity 
+            // TODO : works close enough for now
+            ulong tick = Time.GetTicksUsec();
+            ulong tickDiff = tick - (uint)MouseDict["PrevTick"];
+            float deltaTick = tickDiff / 1000000.0f;
+            MouseDict["PrevTick"] = tick;
+            
+            // GD.Print($"DeltaTick: {deltaTick};");
+            if (deltaTick > (float)MouseDict["MaxRefFrame"]) // reset velocity
+            {
+                MouseDict["PrevTick"] = tick;   
+                MouseDict["Velocity"] = new Vector2(0, 0);
+                MouseDict["AccumVelocity"] = (Vector2)MouseDict["Relative"];
+                MouseDict["AccumTicks"] = 0.0f;
+                return;
+            }
+
+            MouseDict["AccumVelocity"] = (Vector2)MouseDict["AccumVelocity"] + (Vector2)MouseDict["Relative"];
+            MouseDict["AccumTicks"] = (float)MouseDict["AccumTicks"] + deltaTick;
+            
+            if ((float)MouseDict["AccumTicks"] < (float)MouseDict["MinRefFrame"]) // add to velocity
+            {
+                return;
+            }
+            MouseDict["Velocity"] = (Vector2)MouseDict["AccumVelocity"] / (float)MouseDict["AccumTicks"];
+            MouseDict["AccumVelocity"] = new Vector2(0, 0);
+            MouseDict["AccumTicks"] = 0.0f;
+        }
     }
 
     public static bool IsActionJustPressed(string actionName) { return false; }
