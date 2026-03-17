@@ -762,6 +762,7 @@ public partial class GlobalInput : Node2D
     public override void _Ready()
     {
         InitializeSignalCallbacks();
+        InitializeSharpHookEventStateMap();
 
         hook.RunAsync();
     }
@@ -790,7 +791,13 @@ public partial class GlobalInput : Node2D
     #region Public Methods
     public static void OnGlobalInputEvent(InputEvent inputEvent)
     {
-        GD.Print(inputEvent);
+        foreach (var sharpHookEventName in inputEvent.SharpHookNames)
+        {
+            if (SharpHookEventStateMap.ContainsKey(sharpHookEventName))
+            {
+                SharpHookEventStateMap[sharpHookEventName] = inputEvent.Pressed;
+            }
+        }
     }
 
     public static bool IsActionJustPressed(string actionName) { return false; }
@@ -942,6 +949,24 @@ public partial class GlobalInput : Node2D
         hook.MouseMoved += OnHookMouseMoved;
         hook.MouseWheel += OnHookMouseWheel;
 
+    }
+    private static void InitializeSharpHookEventStateMap()
+    {
+        string[] keyNames = Enum.GetNames(typeof(KeyCode));
+        string[] mouseButtonNames = Enum.GetNames(typeof(SharpHook.Data.MouseButton));
+        foreach (var keyName in keyNames)
+        {
+            SharpHookEventStateMap.Add(keyName, false);
+        }
+        foreach (var mouseButtonName in mouseButtonNames)
+        {
+            SharpHookEventStateMap.Add(mouseButtonName, false);
+        }
+
+        SharpHookEventStateMap.Add("MouseWheelUp", false);
+        SharpHookEventStateMap.Add("MouseWheelDown", false);
+        SharpHookEventStateMap.Add("MouseWheelLeft", false);
+        SharpHookEventStateMap.Add("MouseWheelRight", false);
     }
     
     #endregion
