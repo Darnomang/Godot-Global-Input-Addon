@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using SharpHook;
 using SharpHook.Data;
 using System.Linq;
+using SharpHook.Native;
 
 public partial class GlobalInput : Node2D
 {
@@ -49,6 +50,79 @@ public partial class GlobalInput : Node2D
             {
                 GodotNames = [godotName];
                 SharpHookNames = [eventName];
+
+                if (eventType == Type.Key)
+                {
+                    // create a godot InputEventKey from the event name
+                    InputEventKey inputEventKey = new()
+                    {
+                        Keycode = GetGodotKeyEnumFromEventName(godotName),
+                        PhysicalKeycode = GetGodotKeyEnumFromEventName(godotName),
+                        Pressed = pressed
+                    };
+                    GodotInputEvent = inputEventKey;
+                    // create a sharp hook KeyboardHookEventArgs from the event name
+                    UioHookEvent rawEvent = new();
+                    rawEvent.Keyboard.KeyCode = GetSharpHookKeyCodeEnumFromEventName(eventName);
+                    KeyboardHookEventArgs keyboardHookEventArgs = new(rawEvent);
+                    SharpHookHookEventArgs = [keyboardHookEventArgs];
+                }
+                else
+                {
+                    MousePosition = (Vector2)MouseDict["Position"];
+                    MouseVelocity = (Vector2)MouseDict["Velocity"];
+                    if (eventType == Type.MouseButton)
+                    {
+                        // create a godot InputEventMouseButton from the event name
+                        InputEventMouseButton inputEventMouseButton = new()
+                        {
+                            ButtonIndex = GetGodotMouseButtonEnumFromEventName(godotName),
+                            Pressed = pressed,
+                            Position = MousePosition
+                        };
+                        GodotInputEvent = inputEventMouseButton;
+                        // create a sharp hook MouseHookEventArgs from the event name
+                        UioHookEvent rawEvent = new();
+                        rawEvent.Mouse.Button = GetSharpHookMouseButtonEnumFromEventName(eventName);
+                        rawEvent.Mouse.X = (short)MousePosition.X;
+                        rawEvent.Mouse.Y = (short)MousePosition.Y;
+                        MouseHookEventArgs mouseHookEventArgs = new(rawEvent);
+                        SharpHookHookEventArgs = [mouseHookEventArgs];
+                    }
+                    else if (eventType == Type.MouseWheel)
+                    {
+                        // create a godot InputEventMouseMotion from the event name
+                        InputEventMouseButton inputEventMouseButton = new();
+                        if (godotName == Godot.MouseButton.WheelUp.ToString()) inputEventMouseButton.ButtonIndex = Godot.MouseButton.WheelUp;
+                        else if (godotName == Godot.MouseButton.WheelDown.ToString()) inputEventMouseButton.ButtonIndex = Godot.MouseButton.WheelDown;
+                        else if (godotName == Godot.MouseButton.WheelLeft.ToString()) inputEventMouseButton.ButtonIndex = Godot.MouseButton.WheelLeft;
+                        else if (godotName == Godot.MouseButton.WheelRight.ToString()) inputEventMouseButton.ButtonIndex = Godot.MouseButton.WheelRight;
+                        // inputEventMouseButton.Pressed = pressed;
+                        GodotInputEvent = inputEventMouseButton;
+                        // create a sharp hook MouseHookEventArgs from the event name
+                        UioHookEvent rawEvent = new();
+                        rawEvent.Mouse.Button = GetSharpHookMouseButtonEnumFromEventName(eventName);
+                        rawEvent.Mouse.X = (short)MousePosition.X;
+                        rawEvent.Mouse.Y = (short)MousePosition.Y;
+                        MouseHookEventArgs mouseHookEventArgs = new(rawEvent);
+                        SharpHookHookEventArgs = [mouseHookEventArgs];
+                    }
+                    else if (eventType == Type.MouseMotion)
+                    {
+                        // create a godot InputEventMouseMotion from the event name
+                        InputEventMouseMotion inputEventMouseMotion = new()
+                        {
+                            Position = MousePosition
+                        };
+                        GodotInputEvent = inputEventMouseMotion;
+                        // create a sharp hook MouseHookEventArgs from the event name
+                        UioHookEvent rawEvent = new();
+                        rawEvent.Mouse.X = (short)MousePosition.X;
+                        rawEvent.Mouse.Y = (short)MousePosition.Y;
+                        MouseHookEventArgs mouseHookEventArgs = new(rawEvent);
+                        SharpHookHookEventArgs = [mouseHookEventArgs];
+                    }
+                }
             }
             else // is a godot event
             {
@@ -88,6 +162,8 @@ public partial class GlobalInput : Node2D
                 }
                 else // event is mouse
                 {
+                    MousePosition = (Vector2)MouseDict["Position"];
+                    MouseVelocity = (Vector2)MouseDict["Velocity"];
                     if (eventType == Type.MouseButton)
                     {
                         // create a godot InputEventMouseButton from the event name
@@ -99,7 +175,8 @@ public partial class GlobalInput : Node2D
                         InputEventMouseButton inputEventMouseButton = new()
                         {
                             ButtonIndex = GetGodotMouseButtonEnumFromEventName(mouseButtonName),
-                            Pressed = pressed
+                            Pressed = pressed,
+                            Position = MousePosition,
                         };
 
                         if (GodotNames.Contains("Shift") && mouseButtonName != "Shift") inputEventMouseButton.ShiftPressed = true;
@@ -114,6 +191,8 @@ public partial class GlobalInput : Node2D
                         {
                             UioHookEvent rawData = new();
                             rawData.Mouse.Button = GetSharpHookMouseButtonEnumFromEventName(sharpHookName);
+                            rawData.Mouse.X = (short)MousePosition.X;
+                            rawData.Mouse.Y = (short)MousePosition.Y;
                             MouseHookEventArgs mouseHookEventArg = new(rawData);
                             mouseHookEventArgs.Add(mouseHookEventArg);
                         }
@@ -130,7 +209,8 @@ public partial class GlobalInput : Node2D
                         InputEventMouseButton inputEventMouseButton = new()
                         {
                             ButtonIndex = GetGodotMouseButtonEnumFromEventName(eventName),
-                            Pressed = pressed
+                            Pressed = pressed,
+                            Position = MousePosition,
                         };
 
                         if (GodotNames.Contains("Shift") && mouseWheelName != "Shift") inputEventMouseButton.ShiftPressed = true;
@@ -167,6 +247,8 @@ public partial class GlobalInput : Node2D
                                     rawData.Wheel.Delta = 120;
                                     break;
                             }
+                            rawData.Mouse.X = (short)MousePosition.X;
+                            rawData.Mouse.Y = (short)MousePosition.Y;
                             MouseWheelHookEventArgs mouseWheelHookEventArg = new(rawData);
                             mouseWheelHookEventArgs.Add(mouseWheelHookEventArg);
                         }
@@ -177,7 +259,8 @@ public partial class GlobalInput : Node2D
                         // create a godot InputEventMouseMotion from the event name
                         InputEventMouseMotion inputEventMouseMotion = new()
                         {
-                            Position = MousePosition
+                            Position = MousePosition,
+                            Velocity = MouseVelocity,
                         };
                         GodotInputEvent = inputEventMouseMotion;
                         // create a sharp hook MouseHookEventArgs from the event name
@@ -192,11 +275,151 @@ public partial class GlobalInput : Node2D
                         }
                         SharpHookHookEventArgs = [.. mouseMotionHookEventArgs];
                     }
-
                 }
             }
         }
-        
+        public InputEvent(Type eventType, bool pressed, Godot.InputEvent godotInputEvent)
+        {
+            EventType = eventType;
+            Pressed = pressed;
+            GodotNames = GetIndividualGodotEventName(GetGodotEventName(godotInputEvent));
+            SharpHookNames = GetSharpHookEventName(GetGodotEventName(godotInputEvent));
+            GodotInputEvent = godotInputEvent;
+            if (EventType == Type.Key)
+            {
+                List<HookEventArgs> keyboardHookEventArgs = [];
+                foreach (var sharpHookName in SharpHookNames)
+                {
+                    UioHookEvent rawData = new();
+                    rawData.Keyboard.KeyCode = GetSharpHookKeyCodeEnumFromEventName(sharpHookName);
+                    KeyboardHookEventArgs keyboardHookEventArg = new(rawData);
+                    keyboardHookEventArgs.Add(keyboardHookEventArg);
+                }
+                SharpHookHookEventArgs = [.. keyboardHookEventArgs];
+            }
+            else
+            {
+                if (EventType == Type.MouseButton)
+                {
+                    List<HookEventArgs> mouseButtonHookEventArgs = [];
+                    foreach (var sharpHookName in SharpHookNames)
+                    {
+                        UioHookEvent rawData = new();
+                        rawData.Mouse.Button = GetSharpHookMouseButtonEnumFromEventName(sharpHookName);
+                        rawData.Mouse.X = (short)MousePosition.X;
+                        rawData.Mouse.Y = (short)MousePosition.Y;
+                        MouseHookEventArgs mouseButtonHookEventArg = new(rawData);
+                        mouseButtonHookEventArgs.Add(mouseButtonHookEventArg);
+                    }
+                    SharpHookHookEventArgs = [.. mouseButtonHookEventArgs];
+                }
+                else if (EventType == Type.MouseMotion)
+                {
+                    List<HookEventArgs> mouseMotionHookEventArgs = [];
+                    foreach (var sharpHookName in SharpHookNames)
+                    {
+                        UioHookEvent rawData = new();
+                        rawData.Mouse.X = (short)MousePosition.X;
+                        rawData.Mouse.Y = (short)MousePosition.Y;
+                        MouseHookEventArgs mouseMotionHookEventArg = new(rawData);
+                        mouseMotionHookEventArgs.Add(mouseMotionHookEventArg);
+                    }
+                    SharpHookHookEventArgs = [.. mouseMotionHookEventArgs];
+                }
+                else if (EventType == Type.MouseWheel)
+                {
+                    List<HookEventArgs> mouseWheelHookEventArgs = [];
+                    foreach (var sharpHookName in SharpHookNames)
+                    {
+                        UioHookEvent rawData = new();
+                        switch (sharpHookName)
+                        {
+                            case "MouseWheelUp":
+                                rawData.Wheel.Direction = MouseWheelScrollDirection.Vertical;
+                                rawData.Wheel.Rotation = -360;
+                                rawData.Wheel.Delta = 120;
+                                break;
+                            case "MouseWheelDown":
+                                rawData.Wheel.Direction = MouseWheelScrollDirection.Vertical;
+                                rawData.Wheel.Rotation = 360;
+                                rawData.Wheel.Delta = 120;
+                                break;
+                            case "MouseWheelLeft":
+                                rawData.Wheel.Direction = MouseWheelScrollDirection.Horizontal;
+                                rawData.Wheel.Rotation = -360;
+                                rawData.Wheel.Delta = 120;
+                                break;
+                            case "MouseWheelRight":
+                                rawData.Wheel.Direction = MouseWheelScrollDirection.Horizontal;
+                                rawData.Wheel.Rotation = 360;
+                                rawData.Wheel.Delta = 120;
+                                break;
+                        }
+                        rawData.Mouse.X = (short)MousePosition.X;
+                        rawData.Mouse.Y = (short)MousePosition.Y;
+                        MouseWheelHookEventArgs mouseWheelHookEventArg = new(rawData);
+                        mouseWheelHookEventArgs.Add(mouseWheelHookEventArg);
+                    }
+                    SharpHookHookEventArgs = [.. mouseWheelHookEventArgs];
+                }
+            }
+        }
+        public InputEvent(Type eventType, bool pressed, HookEventArgs hookEventArgs)
+        {
+            EventType = eventType;
+            Pressed = pressed;
+            if (eventType == Type.Key)
+            {
+                GodotNames = [GetGodotEventName(hookEventArgs.RawEvent.Keyboard.KeyCode.ToString())];
+                SharpHookNames = GetSharpHookEventName(GodotNames[0]);
+                // create godot input event
+                InputEventKey inputEventKey = new()
+                {
+                    Keycode = GetGodotKeyEnumFromEventName(GodotNames[0]),
+                    PhysicalKeycode = GetGodotKeyEnumFromEventName(GodotNames[0])
+                };
+                GodotInputEvent = inputEventKey;
+            }
+            else
+            {
+                if (eventType == Type.MouseButton)
+                {
+                    GodotNames = [GetGodotEventName(hookEventArgs.RawEvent.Mouse.Button.ToString())];
+                    SharpHookNames = GetSharpHookEventName(GodotNames[0]);
+                    // create godot input event
+                    InputEventMouseButton inputEventMouseButton = new()
+                    {
+                        ButtonIndex = GetGodotMouseButtonEnumFromEventName(GodotNames[0]),
+                        Position = new Vector2(hookEventArgs.RawEvent.Mouse.X, hookEventArgs.RawEvent.Mouse.Y),
+                    };
+                    GodotInputEvent = inputEventMouseButton;
+                }
+                else if (eventType == Type.MouseMotion)
+                {
+                    GodotNames = ["MouseMotion"];
+                    SharpHookNames = GetSharpHookEventName(GodotNames[0]);
+                    // create godot input event
+                    InputEventMouseMotion inputEventMouseMotion = new()
+                    {
+                        Position = new Vector2(hookEventArgs.RawEvent.Mouse.X, hookEventArgs.RawEvent.Mouse.Y),
+                    };
+                    GodotInputEvent = inputEventMouseMotion;
+                }
+                else if (eventType == Type.MouseWheel)
+                {
+                    GodotNames = [GetGodotEventName(hookEventArgs.RawEvent.Wheel.Direction.ToString())];
+                    SharpHookNames = GetSharpHookEventName(GodotNames[0]);
+                    // create godot input event
+                    InputEventMouseButton inputEventMouseWheel = new()
+                    {
+                        ButtonIndex = GetGodotMouseButtonEnumFromEventName(GodotNames[0]),
+                        Position = new Vector2(hookEventArgs.RawEvent.Mouse.X, hookEventArgs.RawEvent.Mouse.Y),
+                    };
+                    GodotInputEvent = inputEventMouseWheel;
+                }
+            }
+            SharpHookHookEventArgs = [hookEventArgs];
+        }
         public override readonly string ToString()
         {
             string s = "";
@@ -362,7 +585,7 @@ public partial class GlobalInput : Node2D
         {"Mouse" + Godot.MouseButton.WheelDown.ToString(), new string[] {"WheelDown"}},
         {"Mouse" + Godot.MouseButton.WheelLeft.ToString(), new string[] {"WheelLeft"}},
         {"Mouse" + Godot.MouseButton.WheelRight.ToString(), new string[] {"WheelRight"}},
-        {"MouseMotion", new string[] {"MouseMotion"}},
+        {"MouseMotion", new string[] {"VcMouseMotion"}},
     };
     static readonly Dictionary<string, string> SharpHookEventToGodotEventMap = new()
     {
@@ -557,7 +780,6 @@ public partial class GlobalInput : Node2D
         }
         if (godotInputEvent is InputEventMouseMotion godotInputEventMouseMotion)
         {
-            GD.Print($"Velocity: {godotInputEventMouseMotion.Velocity}; Screen Velocity: {godotInputEventMouseMotion.ScreenVelocity}; Relative: {godotInputEventMouseMotion.ScreenRelative};");
             InputEvent inputEvent = new(InputEvent.Type.MouseMotion, false, GetGodotEventName(godotInputEventMouseMotion));
             OnGlobalInputEvent(inputEvent);
         }
@@ -568,39 +790,41 @@ public partial class GlobalInput : Node2D
     #region Public Methods
     public static void OnGlobalInputEvent(InputEvent inputEvent)
     {
-        if (inputEvent.EventType == InputEvent.Type.MouseMotion)
-        {
-            MouseDict["Relative"] = GetMousePosition() - (Vector2)MouseDict["Position"];
-            MouseDict["Position"] = GetMousePosition();
+        // if (inputEvent.EventType == InputEvent.Type.MouseMotion)
+        // {
+        //     MouseDict["Relative"] = (Vector2)Instance.CallDeferred("GetMousePosition") - (Vector2)MouseDict["Position"];
+        //     MouseDict["Position"] = (Vector2)Instance.CallDeferred("GetMousePosition");
 
-            // update velocity 
-            // TODO : works close enough for now
-            ulong tick = Time.GetTicksUsec();
-            ulong tickDiff = tick - (uint)MouseDict["PrevTick"];
-            float deltaTick = tickDiff / 1000000.0f;
-            MouseDict["PrevTick"] = tick;
+        //     // update velocity 
+        //     // TODO : works close enough for now
+        //     ulong tick = Time.GetTicksUsec();
+        //     ulong tickDiff = tick - (uint)MouseDict["PrevTick"];
+        //     float deltaTick = tickDiff / 1000000.0f;
+        //     MouseDict["PrevTick"] = tick;
             
-            // GD.Print($"DeltaTick: {deltaTick};");
-            if (deltaTick > (float)MouseDict["MaxRefFrame"]) // reset velocity
-            {
-                MouseDict["PrevTick"] = tick;   
-                MouseDict["Velocity"] = new Vector2(0, 0);
-                MouseDict["AccumVelocity"] = (Vector2)MouseDict["Relative"];
-                MouseDict["AccumTicks"] = 0.0f;
-                return;
-            }
+        //     // GD.Print($"DeltaTick: {deltaTick};");
+        //     if (deltaTick > (float)MouseDict["MaxRefFrame"]) // reset velocity
+        //     {
+        //         MouseDict["PrevTick"] = tick;   
+        //         MouseDict["Velocity"] = new Vector2(0, 0);
+        //         MouseDict["AccumVelocity"] = (Vector2)MouseDict["Relative"];
+        //         MouseDict["AccumTicks"] = 0.0f;
+        //         return;
+        //     }
 
-            MouseDict["AccumVelocity"] = (Vector2)MouseDict["AccumVelocity"] + (Vector2)MouseDict["Relative"];
-            MouseDict["AccumTicks"] = (float)MouseDict["AccumTicks"] + deltaTick;
-            
-            if ((float)MouseDict["AccumTicks"] < (float)MouseDict["MinRefFrame"]) // add to velocity
-            {
-                return;
-            }
-            MouseDict["Velocity"] = (Vector2)MouseDict["AccumVelocity"] / (float)MouseDict["AccumTicks"];
-            MouseDict["AccumVelocity"] = new Vector2(0, 0);
-            MouseDict["AccumTicks"] = 0.0f;
-        }
+        //     MouseDict["AccumVelocity"] = (Vector2)MouseDict["AccumVelocity"] + (Vector2)MouseDict["Relative"];
+        //     MouseDict["AccumTicks"] = (float)MouseDict["AccumTicks"] + deltaTick;
+
+        //     if ((float)MouseDict["AccumTicks"] < (float)MouseDict["MinRefFrame"]) // add to velocity
+        //     {
+        //         return;
+        //     }
+        //     MouseDict["Velocity"] = (Vector2)MouseDict["AccumVelocity"] / (float)MouseDict["AccumTicks"];
+        //     MouseDict["AccumVelocity"] = new Vector2(0, 0);
+        //     MouseDict["AccumTicks"] = 0.0f;
+        // }
+
+        GD.Print(inputEvent);
     }
 
     public static bool IsActionJustPressed(string actionName) { return false; }
@@ -675,7 +899,7 @@ public partial class GlobalInput : Node2D
     }
     public static string GetSharpHookEventName(MouseHookEventArgs mouseHookEventArgs)
     {
-        if (mouseHookEventArgs.Data.Button == SharpHook.Data.MouseButton.NoButton) return "ShMouseMotion";
+        if (mouseHookEventArgs.Data.Button == SharpHook.Data.MouseButton.NoButton) return "VcMouseMotion";
         return mouseHookEventArgs.Data.Button.ToString();
     }
     public static string GetSharpHookEventName(MouseWheelHookEventArgs mouseWheelHookEventArgs)
@@ -762,7 +986,8 @@ public partial class GlobalInput : Node2D
 
     private static void OnHookKeyPressed(object _, KeyboardHookEventArgs keyboardHookEventArgs)
     {
-        
+        InputEvent inputEvent = new(InputEvent.Type.Key, true, GetSharpHookEventName(keyboardHookEventArgs));
+        OnGlobalInputEvent(inputEvent);
     }
     private static void OnHookKeyReleased(object _, KeyboardHookEventArgs keyboardHookEventArgs) {}
     
@@ -770,7 +995,8 @@ public partial class GlobalInput : Node2D
     private static void OnHookMouseReleased(object _, MouseHookEventArgs mouseHookEventArgs) {}
     private static void OnHookMouseMoved(object _, MouseHookEventArgs mouseHookEventArgs)
     {
-        
+        InputEvent inputEvent = new(InputEvent.Type.MouseMotion, false, GetSharpHookEventName(mouseHookEventArgs));
+        OnGlobalInputEvent(inputEvent);
     }
     private static void OnHookMouseWheel(object _, MouseWheelHookEventArgs mouseWheelHookEventArgs) {}
     #endregion
