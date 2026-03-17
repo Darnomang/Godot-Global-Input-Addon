@@ -724,7 +724,7 @@ public partial class GlobalInput : Node2D
     };
 
     public static Dictionary<string, bool> SharpHookEventStateMap = [];
-    public static Dictionary<string, Dictionary<string, int>> InputEventStateMap = [];
+    public static Dictionary<string, Dictionary<string, Dictionary<string, Variant>>> InputEventStateMap = [];
     public static Dictionary<string, Variant> MouseDict = new()
     {
         {"MinRefFrame", 0.1},
@@ -798,11 +798,173 @@ public partial class GlobalInput : Node2D
                 SharpHookEventStateMap[sharpHookEventName] = inputEvent.Pressed;
             }
         }
+        Instance.CallDeferred("emit_signal", "GlobalInputEvent", inputEvent.GodotInputEvent);
     }
 
-    public static bool IsActionJustPressed(string actionName) { return false; }
-    public static bool IsActionPressed(string actionName) { return false; }
-    public static bool IsActionJustReleased(string actionName) { return false; }
+    public static bool IsActionJustPressed(string actionName)
+    {
+        if (!InputEventStateMap.ContainsKey(actionName)) InputEventStateMap[actionName] = new()
+        {
+            {
+                "Overall", new()
+                {
+                    {"UpdateFrame", 0},
+                    {"PrevState", false},
+                    {"State", false}
+                }
+            }
+        };
+
+        int updateFrame = (int)InputEventStateMap[actionName]["Overall"]["UpdateFrame"];
+        
+        InputEventStateMap[actionName]["Overall"]["PrevState"] = false;
+        InputEventStateMap[actionName]["Overall"]["State"] = false;
+        if (updateFrame != Engine.GetFramesDrawn()) // if not updated this frame
+        {
+            InputEventStateMap[actionName]["Overall"]["UpdateFrame"] = Engine.GetFramesDrawn();
+            // add input event for every event in action
+            foreach (Godot.InputEvent godotinputEvent in InputMap.ActionGetEvents(actionName))
+            {
+                string godotEventName = GetGodotEventName(godotinputEvent);
+
+                if (!InputEventStateMap[actionName].TryGetValue(godotEventName, out Dictionary<string, Variant> eventDict))
+                {
+                    eventDict = new()
+                    {
+                        {"PrevState", false},
+                        {"State", false}
+                    };
+                    InputEventStateMap[actionName][godotEventName] = eventDict;
+                }
+
+                eventDict["PrevState"] = eventDict["State"];
+                foreach (var sharpHookEventName in GetSharpHookEventName(godotEventName))
+                {
+                    eventDict["State"] = SharpHookEventStateMap[sharpHookEventName];
+                }
+            }
+        }
+
+        foreach (var eventDict in InputEventStateMap[actionName].Values)
+        {
+            if ((bool)eventDict["PrevState"]) InputEventStateMap[actionName]["Overall"]["PrevState"] = true;
+            if ((bool)eventDict["State"]) InputEventStateMap[actionName]["Overall"]["State"] = true;
+        }
+
+        bool prevState = (bool)InputEventStateMap[actionName]["Overall"]["PrevState"];
+        bool state = (bool)InputEventStateMap[actionName]["Overall"]["State"];
+        return !prevState && state;
+    }
+    public static bool IsActionPressed(string actionName) 
+    { 
+        if (!InputEventStateMap.ContainsKey(actionName)) InputEventStateMap[actionName] = new()
+        {
+            {
+                "Overall", new()
+                {
+                    {"UpdateFrame", 0},
+                    {"PrevState", false},
+                    {"State", false}
+                }
+            }
+        };
+
+        int updateFrame = (int)InputEventStateMap[actionName]["Overall"]["UpdateFrame"];
+        
+        InputEventStateMap[actionName]["Overall"]["PrevState"] = false;
+        InputEventStateMap[actionName]["Overall"]["State"] = false;
+        if (updateFrame != Engine.GetFramesDrawn()) // if not updated this frame
+        {
+            InputEventStateMap[actionName]["Overall"]["UpdateFrame"] = Engine.GetFramesDrawn();
+            // add input event for every event in action
+            foreach (Godot.InputEvent godotinputEvent in InputMap.ActionGetEvents(actionName))
+            {
+                string godotEventName = GetGodotEventName(godotinputEvent);
+
+                if (!InputEventStateMap[actionName].TryGetValue(godotEventName, out Dictionary<string, Variant> eventDict))
+                {
+                    eventDict = new()
+                    {
+                        {"PrevState", false},
+                        {"State", false}
+                    };
+                    InputEventStateMap[actionName][godotEventName] = eventDict;
+                }
+
+                eventDict["PrevState"] = eventDict["State"];
+                foreach (var sharpHookEventName in GetSharpHookEventName(godotEventName))
+                {
+                    eventDict["State"] = SharpHookEventStateMap[sharpHookEventName];
+                }
+            }
+        }
+
+        foreach (var eventDict in InputEventStateMap[actionName].Values)
+        {
+            if ((bool)eventDict["PrevState"]) InputEventStateMap[actionName]["Overall"]["PrevState"] = true;
+            if ((bool)eventDict["State"]) InputEventStateMap[actionName]["Overall"]["State"] = true;
+        }
+
+        bool prevState = (bool)InputEventStateMap[actionName]["Overall"]["PrevState"];
+        bool state = (bool)InputEventStateMap[actionName]["Overall"]["State"];
+
+        return state && prevState; 
+    }
+    public static bool IsActionJustReleased(string actionName)
+    {
+        if (!InputEventStateMap.ContainsKey(actionName)) InputEventStateMap[actionName] = new()
+        {
+            {
+                "Overall", new()
+                {
+                    {"UpdateFrame", 0},
+                    {"PrevState", false},
+                    {"State", false}
+                }
+            }
+        };
+
+        int updateFrame = (int)InputEventStateMap[actionName]["Overall"]["UpdateFrame"];
+        
+        InputEventStateMap[actionName]["Overall"]["PrevState"] = false;
+        InputEventStateMap[actionName]["Overall"]["State"] = false;
+        if (updateFrame != Engine.GetFramesDrawn()) // if not updated this frame
+        {
+            InputEventStateMap[actionName]["Overall"]["UpdateFrame"] = Engine.GetFramesDrawn();
+            // add input event for every event in action
+            foreach (Godot.InputEvent godotinputEvent in InputMap.ActionGetEvents(actionName))
+            {
+                string godotEventName = GetGodotEventName(godotinputEvent);
+
+                if (!InputEventStateMap[actionName].TryGetValue(godotEventName, out Dictionary<string, Variant> eventDict))
+                {
+                    eventDict = new()
+                    {
+                        {"PrevState", false},
+                        {"State", false}
+                    };
+                    InputEventStateMap[actionName][godotEventName] = eventDict;
+                }
+
+                eventDict["PrevState"] = eventDict["State"];
+                foreach (var sharpHookEventName in GetSharpHookEventName(godotEventName))
+                {
+                    eventDict["State"] = SharpHookEventStateMap[sharpHookEventName];
+                }
+            }
+        }
+
+        foreach (var eventDict in InputEventStateMap[actionName].Values)
+        {
+            if ((bool)eventDict["PrevState"]) InputEventStateMap[actionName]["Overall"]["PrevState"] = true;
+            if ((bool)eventDict["State"]) InputEventStateMap[actionName]["Overall"]["State"] = true;
+        }
+
+        bool prevState = (bool)InputEventStateMap[actionName]["Overall"]["PrevState"];
+        bool state = (bool)InputEventStateMap[actionName]["Overall"]["State"];
+
+        return prevState && !state;
+    }
 
     public static Vector2 GetMousePosition()
     {
