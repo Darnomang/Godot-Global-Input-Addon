@@ -790,40 +790,6 @@ public partial class GlobalInput : Node2D
     #region Public Methods
     public static void OnGlobalInputEvent(InputEvent inputEvent)
     {
-        // if (inputEvent.EventType == InputEvent.Type.MouseMotion)
-        // {
-        //     MouseDict["Relative"] = (Vector2)Instance.CallDeferred("GetMousePosition") - (Vector2)MouseDict["Position"];
-        //     MouseDict["Position"] = (Vector2)Instance.CallDeferred("GetMousePosition");
-
-        //     // update velocity 
-        //     // TODO : works close enough for now
-        //     ulong tick = Time.GetTicksUsec();
-        //     ulong tickDiff = tick - (uint)MouseDict["PrevTick"];
-        //     float deltaTick = tickDiff / 1000000.0f;
-        //     MouseDict["PrevTick"] = tick;
-            
-        //     // GD.Print($"DeltaTick: {deltaTick};");
-        //     if (deltaTick > (float)MouseDict["MaxRefFrame"]) // reset velocity
-        //     {
-        //         MouseDict["PrevTick"] = tick;   
-        //         MouseDict["Velocity"] = new Vector2(0, 0);
-        //         MouseDict["AccumVelocity"] = (Vector2)MouseDict["Relative"];
-        //         MouseDict["AccumTicks"] = 0.0f;
-        //         return;
-        //     }
-
-        //     MouseDict["AccumVelocity"] = (Vector2)MouseDict["AccumVelocity"] + (Vector2)MouseDict["Relative"];
-        //     MouseDict["AccumTicks"] = (float)MouseDict["AccumTicks"] + deltaTick;
-
-        //     if ((float)MouseDict["AccumTicks"] < (float)MouseDict["MinRefFrame"]) // add to velocity
-        //     {
-        //         return;
-        //     }
-        //     MouseDict["Velocity"] = (Vector2)MouseDict["AccumVelocity"] / (float)MouseDict["AccumTicks"];
-        //     MouseDict["AccumVelocity"] = new Vector2(0, 0);
-        //     MouseDict["AccumTicks"] = 0.0f;
-        // }
-
         GD.Print(inputEvent);
     }
 
@@ -986,18 +952,34 @@ public partial class GlobalInput : Node2D
 
     private static void OnHookKeyPressed(object _, KeyboardHookEventArgs keyboardHookEventArgs)
     {
-        InputEvent inputEvent = new(InputEvent.Type.Key, true, GetSharpHookEventName(keyboardHookEventArgs));
+        InputEvent inputEvent = new(InputEvent.Type.Key, true, keyboardHookEventArgs);
         OnGlobalInputEvent(inputEvent);
     }
-    private static void OnHookKeyReleased(object _, KeyboardHookEventArgs keyboardHookEventArgs) {}
+    private static void OnHookKeyReleased(object _, KeyboardHookEventArgs keyboardHookEventArgs)
+    {
+        InputEvent inputEvent = new(InputEvent.Type.Key, false, keyboardHookEventArgs);
+        OnGlobalInputEvent(inputEvent);
+    }
     
-    private static void OnHookMousePressed(object _, MouseHookEventArgs mouseHookEventArgs) {}
-    private static void OnHookMouseReleased(object _, MouseHookEventArgs mouseHookEventArgs) {}
+    private static void OnHookMousePressed(object _, MouseHookEventArgs mouseHookEventArgs)
+    {
+        InputEvent inputEvent = new(InputEvent.Type.MouseButton, true, mouseHookEventArgs);
+        OnGlobalInputEvent(inputEvent);
+    }
+    private static void OnHookMouseReleased(object _, MouseHookEventArgs mouseHookEventArgs)
+    {
+        InputEvent inputEvent = new(InputEvent.Type.MouseButton, false, mouseHookEventArgs);
+        OnGlobalInputEvent(inputEvent);
+    }
     private static void OnHookMouseMoved(object _, MouseHookEventArgs mouseHookEventArgs)
     {
-        InputEvent inputEvent = new(InputEvent.Type.MouseMotion, false, GetSharpHookEventName(mouseHookEventArgs));
+        InputEvent inputEvent = new(InputEvent.Type.MouseMotion, false, mouseHookEventArgs);
         OnGlobalInputEvent(inputEvent);
     }
-    private static void OnHookMouseWheel(object _, MouseWheelHookEventArgs mouseWheelHookEventArgs) {}
+    private static void OnHookMouseWheel(object _, MouseWheelHookEventArgs mouseWheelHookEventArgs)
+    {
+        InputEvent inputEvent = new(InputEvent.Type.MouseWheel, false, mouseWheelHookEventArgs);
+        OnGlobalInputEvent(inputEvent);
+    }
     #endregion
 }
