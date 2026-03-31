@@ -7,7 +7,7 @@ using System.Diagnostics;
 
 public partial class GlobalInput : Node
 {
-	// TODO: FIX WHEEL DETECTION
+	// TODO: FIX WHEEL DETECTION; mouse positions; and other godot Input features
 	[Signal] public delegate void GlobalInputEventEventHandler(InputEvent inputEvent);
 	[Signal] public delegate void GlobalInputEventExEventHandler(InputEventData inputEventData);
 	// Static Fields

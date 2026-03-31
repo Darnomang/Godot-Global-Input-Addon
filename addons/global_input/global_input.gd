@@ -4,7 +4,7 @@ extends EditorPlugin
 
 func _enable_plugin() -> void:
 	# Add autoloads here.
-	add_autoload_singleton("GlobalInput", "res://addons/global_input/autoloads/csharp/GlobalInput.cs")
+	add_autoload_singleton("GlobalInput", "res://addons/global_input/autoloads/gdscript/global_input.gd")
 	pass
 
 
