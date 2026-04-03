@@ -37,7 +37,7 @@ public partial class GlobalInput : Node
 		switch ((long)what)
 		{
 			case NotificationWMCloseRequest:
-				DisposeSelf();
+				// DisposeSelf();
 				break;
 		}
 	}
@@ -95,10 +95,9 @@ public partial class GlobalInput : Node
 		bool hasCalledThisFrame = false;
 		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
 		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
-
-		return (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+		
+		return (bool)ActionStates[actionName]["Overall"]["PrevState"] && (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
 	}
-
 	public static bool IsActionJustReleased(string actionName)
 	{
 		string uniqueCallerName = GetUniqueCallerName();
@@ -238,9 +237,32 @@ public partial class GlobalInput : Node
 			{
 				eventState = eventState && EventStates[godotInputEventName]; // set to false if any event is false
 			}
-			ActionStates[actionName][godotInputEventAsText]["PrevState"] = ActionStates[actionName][godotInputEventAsText]["State"]; // update prev state
-			ActionStates[actionName][godotInputEventAsText]["State"] = eventState; // update current state
+
+			if (godotInputEventAsText.Contains("Wheel"))
+			{
+				if (eventState)
+				{
+					ActionStates[actionName][godotInputEventAsText]["PrevState"] = false; // keep it false, wheel events are not continuous
+					ActionStates[actionName][godotInputEventAsText]["State"] = eventState; // update current state
+				}
+				else
+				{
+					ActionStates[actionName][godotInputEventAsText]["PrevState"] = ActionStates[actionName][godotInputEventAsText]["State"]; // update prev state
+					ActionStates[actionName][godotInputEventAsText]["State"] = eventState; // update current state
+				}
+			}
+
+			else
+			{
+				ActionStates[actionName][godotInputEventAsText]["PrevState"] = ActionStates[actionName][godotInputEventAsText]["State"]; // update prev state
+				ActionStates[actionName][godotInputEventAsText]["State"] = eventState; // update current state
+			}
 		}
+
+		EventStates["MouseWheelUp"] = false;
+		EventStates["MouseWheelDown"] = false;
+		EventStates["MouseWheelLeft"] = false;
+		EventStates["MouseWheelRight"] = false;
 
 		// update overall state
 		foreach (var inputEventPair in ActionStates[actionName])
