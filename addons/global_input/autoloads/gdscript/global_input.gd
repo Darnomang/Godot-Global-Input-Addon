@@ -17,14 +17,26 @@ func _enter_tree() -> void:
 
 
 static func is_action_just_pressed(action: String) -> bool:
-	return csharp_global_input.call("IsActionJustPressed", action)
+	var s = Engine.capture_script_backtraces(true)
+	return csharp_global_input.call("IsActionJustPressed", action, s)
 
 static func is_action_pressed(action: String) -> bool:
-	return csharp_global_input.call("IsActionPressed", action)
+	var s = Engine.capture_script_backtraces(true)
+	return csharp_global_input.call("IsActionPressed", action, s)
 
 static func is_action_just_released(action: String) -> bool:
-	return csharp_global_input.call("IsActionJustReleased", action)
+	var s = Engine.capture_script_backtraces(true)
+	return csharp_global_input.call("IsActionJustReleased", action, s)
 
+
+static func get_vector(negative_x: String, positive_x: String, negative_y: String, positive_y: String) -> Vector2:
+	return csharp_global_input.call("GetVector", negative_x, positive_x, negative_y, positive_y)
+
+static func is_anything_pressed() -> bool:
+	return csharp_global_input.call("IsAnythingPressed")
+
+static func is_mouse_button_pressed(button: int) -> bool:
+	return csharp_global_input.call("IsMouseButtonPressed", button)
 
 func on_csharp_global_input_event(input_event: InputEvent) -> void:
 	global_input_event.emit(input_event)

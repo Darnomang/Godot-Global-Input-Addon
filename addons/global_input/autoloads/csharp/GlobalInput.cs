@@ -79,35 +79,45 @@ public partial class GlobalInput : Node
 	public static bool IsActionJustPressed(string actionName)
 	{
 		string uniqueCallerName = GetUniqueCallerName();
-		UpdateActionState(actionName);
-
-		bool hasCalledThisFrame = false;
-		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
-		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
-
-		return !(bool)ActionStates[actionName]["Overall"]["PrevState"] && (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+		return IsActionJustPressed(actionName, uniqueCallerName);
 	}
 	public static bool IsActionPressed(string actionName)
 	{
 		string uniqueCallerName = GetUniqueCallerName();
-		UpdateActionState(actionName);
-
-		bool hasCalledThisFrame = false;
-		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
-		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
-		
-		return (bool)ActionStates[actionName]["Overall"]["PrevState"] && (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+		return IsActionPressed(actionName, uniqueCallerName);
 	}
 	public static bool IsActionJustReleased(string actionName)
 	{
 		string uniqueCallerName = GetUniqueCallerName();
-		UpdateActionState(actionName);
+		return IsActionJustReleased(actionName, uniqueCallerName);
+	}
+	
+	public static Vector2 GetVector(string negativeX, string positiveX, string negativeY, string positiveY)
+	{
+		int negX = IsActionJustPressed(negativeX) ? -1 : 0;
+		int posX = IsActionJustPressed(positiveX) ? 1 : 0;
+		int negY = IsActionJustPressed(negativeY) ? -1 : 0;
+		int posY = IsActionJustPressed(positiveY) ? 1 : 0;
+		return new Vector2(negX + posX, negY + posY);
+	}
+	
+	public static bool IsAnythingPressed()
+	{
+		foreach (string eventName in EventStates.Keys)
+		{
+			if (EventStates[eventName]) { return true; }
+		}
+		return false;
+	}
 
-		bool hasCalledThisFrame = false;
-		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
-		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
+	public static bool IsKeyPressed(Key key)
+	{
+		return EventStates[key.ToString()];
+	}
 
-		return (bool)ActionStates[actionName]["Overall"]["PrevState"] && !(bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+	public static bool IsMouseButtonPressed(MouseButton mouseButton)
+	{
+		return EventStates["Mouse" + mouseButton.ToString()];
 	}
 	#endregion
 
@@ -203,6 +213,7 @@ public partial class GlobalInput : Node
 				{"State", false}
 			};
 		}
+		
 		// check if unique caller names dictionary exists and reset if overall state and prev state is false
 		if (!ActionStates[actionName].ContainsKey("UniqueCallerNames") || !(bool)ActionStates[actionName]["Overall"]["State"] && !(bool)ActionStates[actionName]["Overall"]["PrevState"])
 		{
@@ -210,7 +221,10 @@ public partial class GlobalInput : Node
 		}
 
 		// update action update frame
-		if ((int)ActionStates[actionName]["Overall"]["UpdateFrame"] == Engine.GetFramesDrawn() % int.MaxValue) { return; } // update only once per frame
+		if ((int)ActionStates[actionName]["Overall"]["UpdateFrame"] == Engine.GetFramesDrawn() % int.MaxValue) 
+		{ 
+			return; 
+		} // update only once per frame
 		ActionStates[actionName]["Overall"]["UpdateFrame"] = Engine.GetFramesDrawn() % int.MaxValue;
 		// reset overall state
 		ActionStates[actionName]["Overall"]["PrevState"] = false;
@@ -259,11 +273,6 @@ public partial class GlobalInput : Node
 			}
 		}
 
-		EventStates["MouseWheelUp"] = false;
-		EventStates["MouseWheelDown"] = false;
-		EventStates["MouseWheelLeft"] = false;
-		EventStates["MouseWheelRight"] = false;
-
 		// update overall state
 		foreach (var inputEventPair in ActionStates[actionName])
 		{
@@ -279,12 +288,59 @@ public partial class GlobalInput : Node
 	{
 		StackTrace stackTrace = new();
 		StackFrame[] stackFrames = stackTrace.GetFrames();
-		StackFrame stackFrame = stackFrames[2];
-		int offset = stackFrame.GetNativeOffset();
-		string methodName = stackFrame.GetMethod().Name;
-		string className = stackFrame.GetMethod().DeclaringType.Name;
-		return $"{className}.{methodName}.{offset}";
+		string s = "";
+		foreach (StackFrame stackFrame in stackFrames)
+		{
+			s += stackFrame.GetMethod().DeclaringType.Name + "." + stackFrame.GetMethod().Name + "." + stackFrame.GetNativeOffset() + ";";
+		}
+		return $"{s}";
 	}
+
+	static bool IsActionJustPressed(string actionName, string uniqueCallerName)
+	{
+		UpdateActionState(actionName);
+		// GD.Print(uniqueCallerName);
+		bool hasCalledThisFrame = false;
+		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
+		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
+
+		foreach (var inputEventPair in ActionStates[actionName])
+		{
+			if (inputEventPair.Key == "Overall" || inputEventPair.Key == "UniqueCallerNames") { continue; }
+			string inputEventName = inputEventPair.Key;
+		}
+
+		UpdateActionState(actionName);
+		
+		return !(bool)ActionStates[actionName]["Overall"]["PrevState"] && (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+	}
+	static bool IsActionPressed(string actionName, string uniqueCallerName)
+	{
+		UpdateActionState(actionName);
+
+		bool hasCalledThisFrame = false;
+		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
+		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
+		
+		return (bool)ActionStates[actionName]["Overall"]["PrevState"] && (bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+	}
+	static bool IsActionJustReleased(string actionName, string uniqueCallerName)
+	{
+		UpdateActionState(actionName);
+
+		bool hasCalledThisFrame = false;
+		if (ActionStates[actionName]["UniqueCallerNames"].ContainsKey(uniqueCallerName) && (int)ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] == Engine.GetFramesDrawn() % int.MaxValue) { hasCalledThisFrame = true; }
+		ActionStates[actionName]["UniqueCallerNames"][uniqueCallerName] = Engine.GetFramesDrawn() % int.MaxValue;
+		
+		foreach (var inputEventPair in ActionStates[actionName])
+		{
+			if (inputEventPair.Key == "Overall" || inputEventPair.Key == "UniqueCallerNames") { continue; }
+			string inputEventName = inputEventPair.Key;
+		}
+
+		return (bool)ActionStates[actionName]["Overall"]["PrevState"] && !(bool)ActionStates[actionName]["Overall"]["State"] && !hasCalledThisFrame;
+	}
+	
 
 	static void EmitGlobalInputEventSignal(InputEventData inputEventData)
 	{
@@ -304,6 +360,18 @@ public partial class GlobalInput : Node
 	static void OnHookMouseMoved(object sender, MouseHookEventArgs e) { OnInputEvent(InputEventData.EnumInputEventType.MouseMotion, false, e); }
 	static void OnHookMousePressed(object sender, MouseHookEventArgs e) { OnInputEvent(InputEventData.EnumInputEventType.MouseButton, true, e); }
 	static void OnHookMouseReleased(object sender, MouseHookEventArgs e) { OnInputEvent(InputEventData.EnumInputEventType.MouseButton, false, e); }
-	static void OnHookMouseWheel(object sender, MouseWheelHookEventArgs e) { OnInputEvent(InputEventData.EnumInputEventType.MouseWheel, true, e); }
+	static void OnHookMouseWheel(object sender, MouseWheelHookEventArgs e) 
+	{
+		Instance.CallDeferred("ResetMouseWheelStates");
+		OnInputEvent(InputEventData.EnumInputEventType.MouseWheel, true, e);
+	}
+
+	static void ResetMouseWheelStates()
+	{
+		EventStates["MouseWheelUp"] = false;
+		EventStates["MouseWheelDown"] = false;
+		EventStates["MouseWheelLeft"] = false;
+		EventStates["MouseWheelRight"] = false;
+	}
 	#endregion
 }
