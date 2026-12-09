@@ -67,4 +67,3 @@ Prebuilt binaries are bundled for Windows x86_64 (debug and release) and Linux x
 
 - Windows binaries depend on `SharpHookBridge.dll` and `uiohook.dll` shipped next to `GlobalInput.dll` in `addons/global_input/windows/`.
 - `GlobalInput` starts its hook automatically at module init; no setup needed for pull-based queries.
-- Built from a godot-cpp GDExtension with SCons; binaries in this repo are prebuilt.
